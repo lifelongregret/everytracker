@@ -8,6 +8,34 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-28
+
+First release.
+
+### Added
+
+- **Light and dark themes**, with a system option. Only the colour tokens change, so the whole
+  interface follows; covers and grade badges keep fixed colours so they stay legible over artwork.
+  The choice is remembered per machine.
+- **Keyboard shortcuts**: `Mod/⌘+K` search, `Mod/⌘+N` add an entry, `Mod/⌘+1` tier list,
+  `Mod/⌘+2` library, `Mod/⌘+3` credits, `Esc` closes any dialog.
+- **A real icon and wordmark** — three shelf rows, the same geometry as the tier board — replacing
+  the Tauri placeholder in the window, the bundles and the Credits tab.
+- **A tag-triggered release**: pushing `v*` builds AppImage/deb/rpm, `.dmg`, `.msi` and NSIS `.exe`,
+  writes `SHA256SUMS.txt`, signs it with GPG when `GPG_PRIVATE_KEY`/`GPG_KEY_ID` secrets exist, and
+  publishes a release whose notes come from this file.
+
+### Notes
+
+- Builds are **unsigned**. That is a deliberate choice for a project with no budget for code-signing
+  certificates: expect SmartScreen and Gatekeeper warnings, and verify downloads with
+  `sha256sum -c SHA256SUMS.txt`.
+- Everything on the roadmap for v1 is in: library, shows, tier board with image export, covers,
+  tags, credits, custom fields, metadata from four providers, four importers, export/import,
+  rolling backups and a trash.
+
+## [0.6.0] - 2026-11-28
+
 ## [0.6.0] - 2026-11-28
 
 Your library is no longer trapped in this app.

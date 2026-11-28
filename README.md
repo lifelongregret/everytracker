@@ -9,11 +9,11 @@ No account, no sync, no telemetry. Your library is a single SQLite file on your 
 > **Pull requests are not accepted and nobody but the author can push to this repository.**
 > Changes are welcome as a **fork**, and bugs or ideas as an **issue** — not as a pull request.
 
-> **Status: v0.6.x — feature complete for v1.** Library, entry editor, shows with seasons and
-> episodes, covers, tags, credits, custom fields, a tier board you can export as an image,
-> JSON/`.backlog` export and import, rolling backups, a trash, metadata from Open Library, AniList,
-> Steam and TMDB, and importers for Goodreads, Letterboxd, MyAnimeList and AniList. Polish, a real
-> icon and signed releases remain. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: v1.0.0.** Library, entry editor, shows with seasons and episodes, covers, tags, credits,
+> custom fields, a tier board you can export as an image, JSON/`.backlog` export and import,
+> rolling backups, a trash, metadata from Open Library, AniList, Steam and TMDB, and importers for
+> Goodreads, Letterboxd, MyAnimeList and AniList. Builds are unsigned; verify them with the
+> published checksums. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What it will do
 
@@ -81,6 +81,34 @@ contract/             JSON fixtures that pin the Rust <-> TypeScript contract
 
 All provider fetching will happen in Rust, never in the webview: it keeps API keys out of the
 JavaScript bundle and sidesteps CORS.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Mod/⌘+K` | Search the library |
+| `Mod/⌘+N` | Add an entry |
+| `Mod/⌘+1` | Tier list |
+| `Mod/⌘+2` | Library |
+| `Mod/⌘+3` | Credits |
+| `Esc` | Close the open dialog |
+
+## Releases
+
+Pushing a tag builds the bundles on Linux, macOS and Windows, writes `SHA256SUMS.txt` and publishes
+a release. The builds are **unsigned**, so:
+
+- **Windows** will warn with SmartScreen: *More info → Run anyway*.
+- **macOS** will refuse the app: right-click → *Open*, or `xattr -dr com.apple.quarantine /Applications/EveryTracker.app`.
+
+Verify a download before running it:
+
+```bash
+sha256sum -c SHA256SUMS.txt      # or: shasum -a 256 -c SHA256SUMS.txt
+```
+
+If `SHA256SUMS.txt.asc` is published, the checksum file itself is signed:
+`gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt`.
 
 ## License
 

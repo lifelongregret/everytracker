@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Dropdown,
@@ -73,6 +73,16 @@ export function LibraryView({
   const [everLoaded, setEverLoaded] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function focusSearch() {
+      searchInput.current?.focus();
+      searchInput.current?.select();
+    }
+    window.addEventListener("everytracker:focus-search", focusSearch);
+    return () => window.removeEventListener("everytracker:focus-search", focusSearch);
+  }, []);
 
   // Typing should not fire a query per keystroke.
   useEffect(() => {
@@ -194,6 +204,7 @@ export function LibraryView({
       <div className="flex flex-wrap items-center gap-2 border-b border-surface-800 px-5 py-3">
         <div className="relative min-w-48 flex-1">
           <input
+            ref={searchInput}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search titles, notes and tags…"
@@ -557,8 +568,8 @@ function EntryRow({
             <MediaIcon mediaType={entry.mediaType} category={entry.category} />
           </span>
           <span className="truncate">{formatTitleWithYear(entry.title, entry.releaseYear)}</span>
-          {isFinished(entry) && <span className="text-[10px] text-emerald-400">●</span>}
-          {isDropped(entry) && <span className="text-[10px] text-red-400">●</span>}
+          {isFinished(entry) && <span className="text-[10px] text-ok">●</span>}
+          {isDropped(entry) && <span className="text-[10px] text-danger">●</span>}
         </span>
       </td>
       <td className="py-1.5 pr-4 text-xs text-ink-500">

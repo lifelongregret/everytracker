@@ -12,6 +12,34 @@
   --color-accent-400: #7aa2ff;
   --color-accent-500: #5b8cff;
   --color-gold-400: #f5c451;
+  /* Semantic colours, so a theme can re-point them instead of every component. */
+  --color-ok: #6ee7b7;
+  --color-warn: #fcd34d;
+  --color-danger: #fca5a5;
+  --color-info: #7dd3fc;
+}
+
+/*
+ * Light theme: only the tokens change. Tailwind v4 compiles utilities to
+ * `var(--color-*)`, so every surface, border and text colour follows without a
+ * second set of classes.
+ */
+[data-theme="light"] {
+  --color-surface-950: #f4f6f9;
+  --color-surface-900: #ffffff;
+  --color-surface-800: #eef1f5;
+  --color-surface-700: #e0e5ec;
+  --color-surface-600: #c8d0da;
+  --color-ink-100: #0e1218;
+  --color-ink-300: #3a4351;
+  --color-ink-500: #66707f;
+  --color-accent-400: #2d63cf;
+  --color-accent-500: #2d63cf;
+  --color-gold-400: #a86a10;
+  --color-ok: #047857;
+  --color-warn: #b45309;
+  --color-danger: #b91c1c;
+  --color-info: #0369a1;
 }
 
 @layer base {

@@ -3,6 +3,7 @@ import { Button, Dialog } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
+import type { Theme } from "../../lib/theme";
 import type {
   AppStatus,
   BackupInfo,
@@ -22,6 +23,8 @@ interface Props {
   onChanged: () => void;
   onNotice: (message: string) => void;
   onError: (message: string) => void;
+  theme: Theme;
+  onTheme: (theme: Theme) => void;
 }
 
 /**
@@ -30,7 +33,15 @@ interface Props {
  * Import is a merge, never a replace, and the report says so rather than
  * silently doing something surprising to a library the user has spent hours on.
  */
-export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }: Props) {
+export function SettingsDialog({
+  status,
+  onClose,
+  onChanged,
+  onNotice,
+  onError,
+  theme,
+  onTheme,
+}: Props) {
   const [trash, setTrash] = useState<Entry[]>([]);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [report, setReport] = useState<ImportReport | null>(null);
@@ -99,6 +110,24 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
       footer={<Button onClick={onClose}>Close</Button>}
     >
       <section>
+        <h3 className="text-xs uppercase tracking-wide text-ink-500">Appearance</h3>
+        <div className="mt-2 flex gap-2">
+          {(["dark", "light", "system"] as Theme[]).map((candidate) => (
+            <Button
+              key={candidate}
+              onClick={() => onTheme(candidate)}
+              className={theme === candidate ? "border-accent-400 text-ink-100" : ""}
+            >
+              <span className="capitalize">{candidate}</span>
+            </Button>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-ink-500">
+          Theme is remembered on this machine. The library itself is unaffected.
+        </p>
+      </section>
+
+      <section className="mt-6">
         <h3 className="text-xs uppercase tracking-wide text-ink-500">Export and import</h3>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button onClick={() => void exportAs("archive")} disabled={busy}>
@@ -127,7 +156,7 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
               {report.covers > 0 && ` · ${report.covers} covers`}
             </p>
             {report.errors.length > 0 && (
-              <ul className="mt-1 list-inside list-disc text-red-300">
+              <ul className="mt-1 list-inside list-disc text-danger">
                 {report.errors.map((error) => (
                   <li key={error}>{error}</li>
                 ))}
@@ -270,7 +299,7 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
           <dd className="text-ink-300">{status?.entryCount ?? "—"}</dd>
 
           <dt className="text-ink-500">Integrity</dt>
-          <dd className={status?.integrity === "ok" ? "text-emerald-300" : "text-amber-300"}>
+          <dd className={status?.integrity === "ok" ? "text-ok" : "text-warn"}>
             {status?.integrity ?? "—"}
           </dd>
 
@@ -606,8 +635,8 @@ function ProvidersSection({
                 className={`ml-auto text-xs ${
                   provider.requiresKey
                     ? provider.hasKey
-                      ? "text-emerald-300"
-                      : "text-amber-300"
+                      ? "text-ok"
+                      : "text-warn"
                     : "text-ink-500"
                 }`}
               >
@@ -771,7 +800,7 @@ function ServiceImportSection({
             {preview.duplicates} already here
           </p>
           {preview.warnings.length > 0 && (
-            <ul className="mt-1 list-inside list-disc text-amber-300">
+            <ul className="mt-1 list-inside list-disc text-warn">
               {preview.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
               ))}
@@ -792,7 +821,7 @@ function ServiceImportSection({
             {report.source}: {report.added} added · {report.skipped} skipped · {report.failed} failed
           </p>
           {report.errors.length > 0 && (
-            <ul className="mt-1 list-inside list-disc text-red-300">
+            <ul className="mt-1 list-inside list-disc text-danger">
               {report.errors.map((error) => (
                 <li key={error}>{error}</li>
               ))}

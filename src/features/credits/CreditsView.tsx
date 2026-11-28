@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Logo } from "../../components/Logo";
 import { api } from "../../lib/ipc";
 import type { ProviderInfo } from "../../lib/types";
 
@@ -25,9 +26,7 @@ export function CreditsView({ version }: Props) {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-surface-700 bg-surface-800 text-2xl">
-          ▦
-        </div>
+        <Logo />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">EveryTracker</h1>
           <p className="text-sm text-ink-500">

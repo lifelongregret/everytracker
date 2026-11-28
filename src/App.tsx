@@ -6,6 +6,9 @@ import { LibraryView } from "./features/library/LibraryView";
 import { TierListView } from "./features/tierlist/TierListView";
 import { CreditsView } from "./features/credits/CreditsView";
 import { SettingsDialog } from "./features/settings/SettingsDialog";
+import { Logo } from "./components/Logo";
+import { applyTheme, loadTheme, saveTheme, watchSystemTheme } from "./lib/theme";
+import type { Theme } from "./lib/theme";
 import type { AppStatus } from "./lib/types";
 
 type Tab = "tierlist" | "library" | "credits";
@@ -32,6 +35,7 @@ export default function App() {
   });
   const [settings, setSettings] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [theme, setTheme] = useState<Theme>(() => loadTheme());
 
   const notify = useCallback((message: string, tone: Toast["tone"] = "info") => {
     const id = Date.now() + Math.random();
@@ -58,6 +62,46 @@ export default function App() {
     void refreshStatus();
   }, [refreshStatus]);
 
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== "system") return;
+    return watchSystemTheme(() => applyTheme("system"));
+  }, [theme]);
+
+  // Mod+K focuses search, Mod+N adds, Mod+1..3 switch tabs, Escape closes dialogs.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey)) return;
+      switch (event.key.toLowerCase()) {
+        case "k":
+          event.preventDefault();
+          setTab("library");
+          window.dispatchEvent(new CustomEvent("everytracker:focus-search"));
+          break;
+        case "n":
+          event.preventDefault();
+          setEditor({ open: true, entryId: null });
+          break;
+        case "1":
+          event.preventDefault();
+          setTab("tierlist");
+          break;
+        case "2":
+          event.preventDefault();
+          setTab("library");
+          break;
+        case "3":
+          event.preventDefault();
+          setTab("credits");
+          break;
+        default:
+          break;
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const onSaved = useCallback(() => {
     setVersion((value) => value + 1);
     void refreshStatus();
@@ -65,7 +109,8 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-1 border-b border-surface-800 px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-surface-800 px-3 py-2">
+        <Logo className="h-6 w-6" />
         <nav className="flex flex-1 items-center justify-center gap-1" aria-label="Main">
           {TABS.map(({ id, label }) => {
             const centred = id === "library";
@@ -139,6 +184,11 @@ export default function App() {
           onChanged={onSaved}
           onNotice={(message) => notify(message)}
           onError={reportError}
+          theme={theme}
+          onTheme={(next) => {
+            setTheme(next);
+            saveTheme(next);
+          }}
         />
       )}
 
@@ -149,7 +199,7 @@ export default function App() {
             role="status"
             className={`pointer-events-auto max-w-sm rounded-lg border px-3 py-2 text-sm shadow-lg ${
               toast.tone === "error"
-                ? "border-red-500/40 bg-red-950/90 text-red-100"
+                ? "border-danger/40 bg-surface-800/95 text-danger"
                 : "border-surface-600 bg-surface-800/95 text-ink-100"
             }`}
           >

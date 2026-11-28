@@ -26,7 +26,7 @@ export function Button({
   const styles: Record<ButtonVariant, string> = {
     primary: "bg-accent-500 text-white hover:bg-accent-500/90",
     ghost: "border border-surface-600 text-ink-100 hover:border-surface-600/80 hover:bg-surface-800",
-    danger: "border border-red-500/40 text-red-300 hover:bg-red-500/10",
+    danger: "border border-danger/40 text-danger hover:bg-danger/10",
   };
 
   return (
@@ -99,10 +99,10 @@ export function ScoreBadge({ rating }: { rating: number | null }) {
       title={unrated ? "Not rated" : `${rating} out of 10`}
       className={`inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-xs font-semibold tabular-nums backdrop-blur-sm ${
         unrated
-          ? "bg-black/50 text-ink-100/40"
+          ? "bg-black/55 text-white/45"
           : perfect
-            ? "bg-black/60 text-gold-400"
-            : "bg-black/60 text-ink-100"
+            ? "bg-black/60 text-[#f5c451]"
+            : "bg-black/60 text-white"
       }`}
     >
       {unrated ? "—" : perfect ? "★" : `${rating}/10`}
@@ -112,10 +112,10 @@ export function ScoreBadge({ rating }: { rating: number | null }) {
 
 const GRADE_STYLES: Record<Grade, string> = {
   S: "text-gold-400",
-  A: "text-emerald-300",
-  B: "text-sky-300",
-  C: "text-amber-300",
-  F: "text-red-300",
+  A: "text-ok",
+  B: "text-info",
+  C: "text-warn",
+  F: "text-danger",
 };
 
 export function GradeBadge({ grade }: { grade: Grade | null }) {
@@ -123,7 +123,7 @@ export function GradeBadge({ grade }: { grade: Grade | null }) {
     <span
       title={grade ? `Grade ${grade}` : "Not graded"}
       className={`inline-flex h-6 w-6 items-center justify-center rounded-md bg-black/60 text-xs font-bold backdrop-blur-sm ${
-        grade ? GRADE_STYLES[grade] : "text-ink-100/40"
+        grade ? GRADE_STYLES[grade] : "text-white/45"
       }`}
     >
       {grade ?? "—"}
