@@ -45,9 +45,7 @@ fn open_library_still_answers_the_way_we_parse() {
 fn steam_still_answers_the_way_we_parse() {
     let http = ReqwestHttp::new().unwrap();
 
-    let hits = Steam
-        .search(&http, "hades", MediaType::Game, None)
-        .unwrap();
+    let hits = Steam.search(&http, "hades", MediaType::Game, None).unwrap();
     assert!(!hits.is_empty(), "no results");
 
     let details = Steam
@@ -62,7 +60,12 @@ fn steam_still_answers_the_way_we_parse() {
     );
 
     assert_eq!(details.title, "Hades");
-    assert!(details.credits.iter().any(|credit| credit.role == "Developer"));
+    assert!(
+        details
+            .credits
+            .iter()
+            .any(|credit| credit.role == "Developer")
+    );
 }
 
 #[test]
@@ -81,7 +84,11 @@ fn anilist_still_answers_the_way_we_parse() {
         "anilist details: {} / {} seasons / first season {} episodes",
         details.title,
         details.seasons.len(),
-        details.seasons.first().map(|season| season.episodes.len()).unwrap_or(0)
+        details
+            .seasons
+            .first()
+            .map(|season| season.episodes.len())
+            .unwrap_or(0)
     );
     assert!(!details.title.is_empty());
     assert!(details.cover_url.is_some());
