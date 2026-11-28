@@ -9,10 +9,11 @@ No account, no sync, no telemetry. Your library is a single SQLite file on your 
 > **Pull requests are not accepted and nobody but the author can push to this repository.**
 > Changes are welcome as a **fork**, and bugs or ideas as an **issue** — not as a pull request.
 
-> **Status: v0.4.x — usable, still early.** Catalogue everything by hand: library, entry editor,
-> shows with seasons and episodes, covers, tags, credits and custom fields, a tier board you can
-> export as an image, and JSON/`.backlog` export with import, rolling backups and a trash. Metadata
-> lookup and file importers arrive in later milestones. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: v0.5.x — usable, still early.** Catalogue everything by hand, or fill entries in from
+> Open Library, AniList, Steam and TMDB: library, entry editor, shows with seasons and episodes,
+> covers, tags, credits, custom fields, a tier board you can export as an image, and
+> JSON/`.backlog` export with import, rolling backups and a trash. File importers arrive next. See
+> [CHANGELOG.md](CHANGELOG.md).
 
 ## What it will do
 

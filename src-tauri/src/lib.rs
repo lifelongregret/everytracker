@@ -13,6 +13,7 @@ pub mod db;
 pub mod error;
 pub mod export;
 pub mod import;
+pub mod metadata;
 pub mod paths;
 pub mod timeutil;
 
@@ -114,6 +115,13 @@ pub fn run() {
             commands::reorder_custom_fields,
             commands::entry_field_values,
             commands::set_entry_field_values,
+            commands::metadata_providers,
+            commands::metadata_search,
+            commands::metadata_preview,
+            commands::metadata_apply,
+            commands::set_provider_key,
+            commands::clear_provider_key,
+            commands::metadata_thumbnail,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

@@ -242,6 +242,53 @@ pub fn add_season(
     read_season(conn, season_id)
 }
 
+/// Creates a season with concrete episodes, used when a provider supplies
+/// episode titles and air dates. Skips a season that already exists.
+pub fn add_season_with_episodes(
+    conn: &Connection,
+    entry_id: i64,
+    number: i64,
+    title: Option<&str>,
+    episodes: &[(i64, Option<String>, Option<String>)],
+) -> Result<Option<Season>> {
+    require_show(conn, entry_id)?;
+
+    let existing: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM seasons WHERE entry_id = ?1 AND number = ?2",
+            params![entry_id, number],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if existing.is_some() {
+        return Ok(None);
+    }
+
+    let transaction = conn.unchecked_transaction()?;
+    transaction.execute(
+        "INSERT INTO seasons (entry_id, number, title, status) VALUES (?1, ?2, ?3, 'not_watched')",
+        params![
+            entry_id,
+            number,
+            title.map(str::trim).filter(|t| !t.is_empty())
+        ],
+    )?;
+    let season_id = transaction.last_insert_rowid();
+
+    for (episode_number, episode_title, air_date) in episodes {
+        transaction.execute(
+            "INSERT INTO episodes (season_id, number, title, air_date, watched)
+             VALUES (?1, ?2, ?3, ?4, 0)",
+            params![season_id, episode_number, episode_title, air_date],
+        )?;
+    }
+
+    recompute_entry_status(&transaction, entry_id)?;
+    transaction.commit()?;
+
+    Ok(Some(read_season(conn, season_id)?))
+}
+
 /// Appends episodes so "this season has three more" does not need a re-entry of
 /// the whole season.
 pub fn add_episodes(conn: &Connection, season_id: i64, count: i64) -> Result<Vec<Episode>> {

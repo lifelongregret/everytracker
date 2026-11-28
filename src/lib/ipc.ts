@@ -13,6 +13,10 @@ import type {
   ExternalId,
   FieldInput,
   FieldValue,
+  MediaType,
+  ProviderDetails,
+  ProviderInfo,
+  SearchHit,
   NewCredit,
   NewEntry,
   Season,
@@ -70,6 +74,38 @@ export const api = {
   listBackups: () => invoke<BackupInfo[]>("list_backups"),
 
   emptyTrash: () => invoke<number>("empty_trash"),
+
+  // Metadata
+  metadataProviders: () => invoke<ProviderInfo[]>("metadata_providers"),
+
+  metadataSearch: (provider: string, query: string, mediaType: MediaType) =>
+    invoke<SearchHit[]>("metadata_search", { provider, query, mediaType }),
+
+  metadataPreview: (
+    provider: string,
+    externalId: string,
+    mediaType: MediaType,
+    yearHint: number | null = null,
+  ) => invoke<ProviderDetails>("metadata_preview", { provider, externalId, mediaType, yearHint }),
+
+  metadataApply: (options: {
+    entryId: number;
+    provider: string;
+    externalId: string;
+    mediaType: MediaType;
+    fields: string[];
+    addCredits: boolean;
+    addSeasons: boolean;
+    fetchCover: boolean;
+  }) => invoke<Entry>("metadata_apply", { request: options }),
+
+  /** Provider artwork, proxied through Rust as a data URL. */
+  metadataThumbnail: (url: string) => invoke<string | null>("metadata_thumbnail", { url }),
+
+  setProviderKey: (provider: string, key: string) =>
+    invoke<void>("set_provider_key", { provider, key }),
+
+  clearProviderKey: (provider: string) => invoke<void>("clear_provider_key", { provider }),
 
   // Custom fields
   listCustomFields: () => invoke<CustomField[]>("list_custom_fields"),

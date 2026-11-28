@@ -8,6 +8,47 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
+Entries can now be filled in from the web instead of typed by hand.
+
+### Added
+
+- **Four providers**, each behind one trait, so adding another is a file rather than a refactor:
+  - **Open Library** — books, keyless (search, description, authors, cover).
+  - **AniList** — anime, keyless (romaji/English titles, studio, episode count, cover).
+  - **Steam** — games, keyless (store search, description, developer, publisher, genres, header art).
+  - **TMDB** — movies and shows, needs a free key (cast, director, runtime, and for shows every
+    season with episode titles and air dates).
+- **Find online…** in the entry editor: search, pick a result, then a field-by-field diff between
+  what the entry has and what the provider offers. Nothing is written until **Apply selected**, and
+  only the ticked fields, credits, seasons and cover are taken.
+- **Keys live in the OS keyring**, set in Settings → Providers. The field is write-only; a stored key
+  is never shown again and never enters an export.
+- **Credits tab lists only enabled providers**, each with the attribution its terms require — TMDB's
+  exact notice included.
+- **Caching with a per-provider TTL** (TMDB 90 days to respect their terms, a week for catalogue
+  data, three days for Steam), plus a per-provider rate limiter.
+- **Artwork is proxied through Rust**: thumbnails arrive as data URLs, so the webview never loads a
+  remote image and the CSP stays closed.
+
+### Deliberately not included
+
+- iTunes was dropped from the plan: TMDB covers the same ground with better data, and a fifth
+  adapter would add surface without adding capability.
+
+### Notes
+
+- Provider parsing is tested against recorded payloads, so the suite still never touches the
+  network. No provider can be exercised in CI; the keyless three were verified against their live
+  endpoints during development.
+
+### Changed
+
+- 105 Rust tests and 50 frontend tests.
+
+## [0.4.0] - 2026-11-28
+
 ## [0.4.0] - 2026-11-28
 
 Your library, your fields.

@@ -213,6 +213,69 @@ export interface AppStatus {
   integrity: string;
 }
 
+/** Metadata providers. ------------------------------------------------------------------ */
+
+export interface Attribution {
+  notice: string | null;
+  url: string;
+  label: string;
+}
+
+export interface ProviderInfo {
+  id: string;
+  label: string;
+  mediaTypes: MediaType[];
+  requiresKey: boolean;
+  hasKey: boolean;
+  attribution: Attribution | null;
+}
+
+export interface SearchHit {
+  provider: string;
+  externalId: string;
+  title: string;
+  year: number | null;
+  subtitle: string | null;
+  coverUrl: string | null;
+}
+
+export interface CreditDraft {
+  role: string;
+  name: string;
+}
+
+export interface ExternalIdDraft {
+  source: string;
+  externalId: string;
+}
+
+export interface EpisodeDraft {
+  number: number;
+  title: string | null;
+  airDate: string | null;
+}
+
+export interface SeasonDraft {
+  number: number;
+  title: string | null;
+  episodes: EpisodeDraft[];
+}
+
+export interface ProviderDetails {
+  provider: string;
+  externalId: string;
+  title: string;
+  originalTitle: string | null;
+  releaseYear: number | null;
+  description: string | null;
+  coverUrl: string | null;
+  runtimeMinutes: number | null;
+  category: ShowCategory | null;
+  credits: CreditDraft[];
+  externalIds: ExternalIdDraft[];
+  seasons: SeasonDraft[];
+}
+
 /** What an import did, so the UI can report it honestly. */
 export interface ImportReport {
   source: string;

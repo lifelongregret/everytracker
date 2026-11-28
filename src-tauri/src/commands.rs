@@ -22,6 +22,7 @@ use crate::db::tags::{Tag, TagCount};
 use crate::error::{Error, Result};
 use crate::export;
 use crate::import::{self, ImportReport};
+use crate::metadata::{self, Http, ProviderDetails, ProviderInfo, SearchHit};
 use crate::paths::AppPaths;
 
 pub struct AppState {
@@ -307,6 +308,272 @@ pub fn set_entry_field_values(
     values: Vec<FieldValue>,
 ) -> Result<Vec<FieldValue>> {
     state.with_connection(|connection| db::custom_fields::set_values(connection, entry_id, &values))
+}
+
+// ------------------------------------------------------------ metadata
+
+fn http() -> Result<&'static crate::metadata::ReqwestHttp> {
+    static CLIENT: std::sync::OnceLock<crate::metadata::ReqwestHttp> = std::sync::OnceLock::new();
+    if let Some(client) = CLIENT.get() {
+        return Ok(client);
+    }
+    let client = crate::metadata::ReqwestHttp::new()?;
+    Ok(CLIENT.get_or_init(|| client))
+}
+
+#[tauri::command]
+pub fn metadata_providers() -> Result<Vec<ProviderInfo>> {
+    let mut providers = Vec::new();
+    for provider in metadata::all() {
+        let has_key = metadata::get_key(provider.id())?.is_some();
+        providers.push(ProviderInfo {
+            id: provider.id().to_string(),
+            label: provider.label().to_string(),
+            media_types: provider
+                .media_types()
+                .iter()
+                .map(|media_type| media_type.as_str().to_string())
+                .collect(),
+            requires_key: provider.requires_key(),
+            has_key,
+            attribution: provider.attribution(),
+        });
+    }
+    Ok(providers)
+}
+
+#[tauri::command]
+pub fn metadata_search(
+    provider: String,
+    query: String,
+    media_type: crate::db::models::MediaType,
+) -> Result<Vec<SearchHit>> {
+    let provider = metadata::find(&provider)?;
+    if query.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let key = if provider.requires_key() {
+        Some(metadata::require_key(provider)?)
+    } else {
+        None
+    };
+
+    metadata::respect_rate_limit(provider);
+    provider.search(http()?, query.trim(), media_type, key.as_deref())
+}
+
+#[tauri::command]
+pub fn metadata_preview(
+    state: State<'_, AppState>,
+    provider: String,
+    external_id: String,
+    media_type: crate::db::models::MediaType,
+    year_hint: Option<i64>,
+) -> Result<ProviderDetails> {
+    let provider = metadata::find(&provider)?;
+    let key = if provider.requires_key() {
+        Some(metadata::require_key(provider)?)
+    } else {
+        None
+    };
+
+    let cache_key = format!("{}-{}-{}", media_type, external_id, provider.id());
+    let payload = state.with_connection(|connection| {
+        metadata::cached(
+            connection,
+            provider.id(),
+            &cache_key,
+            metadata::ttl_for(provider.id()),
+            || {
+                metadata::respect_rate_limit(provider);
+                provider
+                    .details(http()?, &external_id, media_type, key.as_deref())
+                    .and_then(|details| {
+                        serde_json::to_string(&details).map_err(|error| {
+                            Error::Internal(format!("could not cache details: {error}"))
+                        })
+                    })
+            },
+        )
+    })?;
+
+    let details: ProviderDetails = serde_json::from_str(&payload)
+        .map_err(|error| Error::Internal(format!("the cached details are unreadable: {error}")))?;
+
+    Ok(metadata::with_year_hint(details, year_hint))
+}
+
+/// Everything the UI decided in the preview, in one object.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyRequest {
+    pub entry_id: i64,
+    pub provider: String,
+    pub external_id: String,
+    pub media_type: crate::db::models::MediaType,
+    #[serde(default)]
+    pub fields: Vec<String>,
+    #[serde(default)]
+    pub add_credits: bool,
+    #[serde(default)]
+    pub add_seasons: bool,
+    #[serde(default)]
+    pub fetch_cover: bool,
+}
+
+/// Applies a provider's details to an entry, field by field.
+#[tauri::command]
+pub fn metadata_apply(state: State<'_, AppState>, request: ApplyRequest) -> Result<Entry> {
+    let ApplyRequest {
+        entry_id,
+        provider,
+        external_id,
+        media_type,
+        fields,
+        add_credits,
+        add_seasons,
+        fetch_cover,
+    } = request;
+
+    let provider = metadata::find(&provider)?;
+    let key = if provider.requires_key() {
+        Some(metadata::require_key(provider)?)
+    } else {
+        None
+    };
+
+    metadata::respect_rate_limit(provider);
+    let details = provider.details(http()?, &external_id, media_type, key.as_deref())?;
+
+    let cover_bytes = if fetch_cover {
+        details.cover_url.as_deref().and_then(|url| {
+            metadata::respect_rate_limit(provider);
+            http().ok().and_then(|client| client.get_bytes(url).ok())
+        })
+    } else {
+        None
+    };
+
+    state.with_connection(|connection| {
+        let mut patch = crate::db::models::EntryPatch::default();
+        for field in &fields {
+            match field.as_str() {
+                "title" => patch.title = Some(details.title.clone()),
+                "originalTitle" => {
+                    patch.original_title = Some(details.original_title.clone());
+                }
+                "releaseYear" => patch.release_year = Some(details.release_year),
+                "description" => patch.description = Some(details.description.clone()),
+                "runtimeMinutes" => patch.runtime_minutes = Some(details.runtime_minutes),
+                "category" => patch.category = Some(details.category),
+                _ => {}
+            }
+        }
+
+        let entry = crate::db::entries::update(connection, entry_id, &patch)?;
+
+        for link in &details.external_ids {
+            // A link already owned by another entry is skipped, not fatal.
+            let _ = crate::db::external_ids::link(
+                connection,
+                entry_id,
+                &link.source,
+                &link.external_id,
+            );
+        }
+
+        if add_credits && !details.credits.is_empty() {
+            let existing = crate::db::credits::for_entry(connection, entry_id)?;
+            let mut merged: Vec<crate::db::credits::NewCredit> = existing
+                .into_iter()
+                .map(|credit| crate::db::credits::NewCredit {
+                    role: credit.role,
+                    name: credit.name,
+                })
+                .collect();
+            for credit in &details.credits {
+                if merged
+                    .iter()
+                    .any(|current| current.role == credit.role && current.name == credit.name)
+                {
+                    continue;
+                }
+                merged.push(crate::db::credits::NewCredit {
+                    role: credit.role.clone(),
+                    name: credit.name.clone(),
+                });
+            }
+            crate::db::credits::replace_for_entry(connection, entry_id, &merged)?;
+        }
+
+        if add_seasons && !details.seasons.is_empty() {
+            for season in &details.seasons {
+                let episodes: Vec<(i64, Option<String>, Option<String>)> = season
+                    .episodes
+                    .iter()
+                    .map(|episode| {
+                        (
+                            episode.number,
+                            episode.title.clone(),
+                            episode.air_date.clone(),
+                        )
+                    })
+                    .collect();
+                crate::db::shows::add_season_with_episodes(
+                    connection,
+                    entry_id,
+                    season.number,
+                    season.title.as_deref(),
+                    &episodes,
+                )?;
+            }
+        }
+
+        if let Some(bytes) = &cover_bytes {
+            crate::covers::store_bytes(connection, &state.paths, entry_id, bytes)?;
+        }
+
+        crate::db::entries::get(connection, entry_id).map(|_| entry)
+    })
+}
+
+/// Fetches provider artwork through Rust and returns it as a data URL.
+///
+/// The webview never loads a remote image: that keeps the CSP closed, avoids
+/// leaking requests to CDNs we did not choose, and sidesteps mixed-origin
+/// surprises in WebKitGTK.
+#[tauri::command]
+pub fn metadata_thumbnail(url: String) -> Result<Option<String>> {
+    use base64::Engine as _;
+
+    if !url.starts_with("https://") {
+        return Err(Error::Validation("only https images are fetched".into()));
+    }
+
+    let bytes = match http()?.get_bytes(&url) {
+        Ok(bytes) => bytes,
+        // A missing thumbnail is not worth an error dialog.
+        Err(_) => return Ok(None),
+    };
+
+    if bytes.len() > 4 * 1024 * 1024 {
+        return Ok(None);
+    }
+
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(Some(format!("data:image/jpeg;base64,{encoded}")))
+}
+
+#[tauri::command]
+pub fn set_provider_key(provider: String, key: String) -> Result<()> {
+    metadata::find(&provider)?;
+    metadata::set_key(&provider, &key)
+}
+
+#[tauri::command]
+pub fn clear_provider_key(provider: String) -> Result<()> {
+    metadata::find(&provider)?;
+    metadata::clear_key(&provider)
 }
 
 fn stamp_for_name() -> String {

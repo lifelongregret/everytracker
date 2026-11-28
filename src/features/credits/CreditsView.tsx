@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { api } from "../../lib/ipc";
+import type { ProviderInfo } from "../../lib/types";
+
 interface Props {
   version: string;
 }
@@ -9,6 +13,15 @@ interface Props {
  * the app never claims data it is not fetching.
  */
 export function CreditsView({ version }: Props) {
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
+
+  useEffect(() => {
+    void api
+      .metadataProviders()
+      .then((list) => setProviders(list.filter((provider) => !provider.requiresKey || provider.hasKey)))
+      .catch(() => setProviders([]));
+  }, []);
+
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <div className="flex items-center gap-4">
@@ -50,13 +63,32 @@ export function CreditsView({ version }: Props) {
 
       <section className="mt-10">
         <h2 className="text-xs uppercase tracking-wide text-ink-500">Data providers</h2>
-        <p className="mt-2 text-sm text-ink-300">
-          No metadata providers are enabled. Every entry in this library was entered by hand.
-        </p>
-        <p className="mt-2 text-xs text-ink-500">
-          When providers are added, each one's required attribution appears here — for example TMDB,
-          whose terms require the notice “This product uses the TMDB API but is not endorsed or
-          certified by TMDB”.
+        {providers.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-300">
+            No metadata providers are enabled. Every entry in this library was entered by hand.
+          </p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-3 text-sm text-ink-300">
+            {providers.map((provider) => (
+              <li key={provider.id}>
+                <a
+                  href={provider.attribution?.url ?? "#"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent-400 hover:underline"
+                >
+                  {provider.attribution?.label ?? provider.label}
+                </a>
+                {provider.attribution?.notice && (
+                  <p className="mt-0.5 text-xs text-ink-500">{provider.attribution.notice}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-ink-500">
+          Only providers you have actually enabled are listed, so this app never claims data it is
+          not fetching.
         </p>
       </section>
 

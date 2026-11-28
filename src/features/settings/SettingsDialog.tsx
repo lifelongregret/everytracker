@@ -11,6 +11,7 @@ import type {
   FieldInput,
   FieldKind,
   ImportReport,
+  ProviderInfo,
 } from "../../lib/types";
 
 interface Props {
@@ -32,18 +33,21 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [fields, setFields] = useState<CustomField[]>([]);
+  const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [all, saved, custom] = await Promise.all([
+      const [all, saved, custom, metadata] = await Promise.all([
         api.listEntries({ includeDeleted: true, sort: "title" }),
         api.listBackups(),
         api.listCustomFields(),
+        api.metadataProviders(),
       ]);
       setTrash(all.filter((entry) => entry.deletedAt !== null));
       setBackups(saved);
       setFields(custom);
+      setProviders(metadata);
     } catch (cause) {
       onError(describeError(cause));
     }
@@ -231,6 +235,8 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
           </ul>
         )}
       </section>
+
+      <ProvidersSection providers={providers} onChanged={load} onError={onError} />
 
       <CustomFieldsSection fields={fields} busy={busy} onChanged={load} onError={onError} />
 
@@ -533,6 +539,128 @@ function CustomFieldsSection({
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Provider keys live in the OS keyring, never in the database and never in an
+ * export. The field is write-only: a stored key is never shown back.
+ */
+function ProvidersSection({
+  providers,
+  onChanged,
+  onError,
+}: {
+  providers: ProviderInfo[];
+  onChanged: () => Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+
+  async function save(provider: ProviderInfo) {
+    const key = (drafts[provider.id] ?? "").trim();
+    if (!key) return;
+    setSaving(provider.id);
+    try {
+      await api.setProviderKey(provider.id, key);
+      setDrafts({ ...drafts, [provider.id]: "" });
+      await onChanged();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <section className="mt-6">
+      <h3 className="text-xs uppercase tracking-wide text-ink-500">Providers</h3>
+      <p className="mt-2 text-xs text-ink-500">
+        Lookups run from this app, never from the interface, so keys stay in the OS keyring and out
+        of any export.
+      </p>
+
+      <ul className="mt-2 flex flex-col gap-3">
+        {providers.map((provider) => (
+          <li key={provider.id} className="rounded-md border border-surface-700 bg-surface-800/40 p-3">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-sm text-ink-100">{provider.label}</span>
+              <span className="text-xs text-ink-500">
+                {provider.mediaTypes.join(", ").replaceAll("show", "shows")}
+              </span>
+              <span
+                className={`ml-auto text-xs ${
+                  provider.requiresKey
+                    ? provider.hasKey
+                      ? "text-emerald-300"
+                      : "text-amber-300"
+                    : "text-ink-500"
+                }`}
+              >
+                {provider.requiresKey ? (provider.hasKey ? "key stored" : "needs a key") : "no key needed"}
+              </span>
+            </div>
+
+            {provider.attribution?.notice && (
+              <p className="mt-1 text-xs text-ink-500">{provider.attribution.notice}</p>
+            )}
+
+            {provider.requiresKey && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  aria-label={`${provider.label} API key`}
+                  value={drafts[provider.id] ?? ""}
+                  onChange={(event) =>
+                    setDrafts({ ...drafts, [provider.id]: event.target.value })
+                  }
+                  placeholder={provider.hasKey ? "Replace the stored key…" : "Paste an API key…"}
+                  className="min-w-56 flex-1 rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 font-mono text-xs text-ink-100"
+                />
+                <Button
+                  onClick={() => void save(provider)}
+                  disabled={saving === provider.id || !(drafts[provider.id] ?? "").trim()}
+                >
+                  Save key
+                </Button>
+                {provider.hasKey && (
+                  <Button
+                    variant="danger"
+                    onClick={() =>
+                      void (async () => {
+                        try {
+                          await api.clearProviderKey(provider.id);
+                          await onChanged();
+                        } catch (cause) {
+                          onError(describeError(cause));
+                        }
+                      })()
+                    }
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {provider.attribution && (
+              <p className="mt-1 text-xs text-ink-500">
+                Data from{" "}
+                <a
+                  href={provider.attribution.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent-400 hover:underline"
+                >
+                  {provider.attribution.label}
+                </a>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -18,6 +18,7 @@ import type {
   ProgressUnit,
   ShowCategory,
 } from "../../lib/types";
+import { MetadataDialog } from "../metadata/MetadataDialog";
 import { ShowsEditor } from "./ShowsEditor";
 
 const UNIT_LABELS: Record<ProgressUnit, string> = {
@@ -113,6 +114,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
 
   // Create mode: what is needed before an entry exists.
   const [newTitle, setNewTitle] = useState("");
@@ -382,6 +384,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
               )}
             </div>
             <div className="flex flex-col gap-2">
+              <Button onClick={() => setFindOpen(true)}>Find online…</Button>
               <Button
                 onClick={async () => {
                   const chosen = await open({
@@ -735,6 +738,18 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
             </section>
           )}
         </div>
+      )}
+
+      {findOpen && entry && (
+        <MetadataDialog
+          entry={entry}
+          onClose={() => setFindOpen(false)}
+          onError={onError}
+          onApplied={async () => {
+            await loadEntry(entry.id);
+            onSaved();
+          }}
+        />
       )}
     </Dialog>
   );
