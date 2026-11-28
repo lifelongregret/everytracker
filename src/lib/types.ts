@@ -304,6 +304,22 @@ export interface FileImportReport {
   errors: string[];
 }
 
+/** Store library import (Steam, GOG). ----------------------------------------------------- */
+
+export interface SteamSettings {
+  hasKey: boolean;
+  steamId: string | null;
+}
+
+export interface LibraryImportReport {
+  source: string;
+  added: number;
+  skipped: number;
+  failed: number;
+  covers: number;
+  errors: string[];
+}
+
 /** What an import did, so the UI can report it honestly. */
 export interface ImportReport {
   source: string;

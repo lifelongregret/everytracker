@@ -23,6 +23,7 @@ use crate::error::{Error, Result};
 use crate::export;
 use crate::import::{self, ImportReport};
 use crate::importers::{self, FileImportPreview, FileImportReport, ImporterInfo};
+use crate::library_import::{self, LibraryImportReport};
 use crate::metadata::{self, Http, ProviderDetails, ProviderInfo, SearchHit};
 use crate::paths::AppPaths;
 
@@ -680,6 +681,104 @@ async fn pick_open(
                 .map_err(|error| Error::Validation(format!("that file is not usable: {error}")))
         })
         .transpose()
+}
+
+// ------------------------------------------------- store library import
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamSettings {
+    /// The key itself is never returned; only whether one is stored.
+    pub has_key: bool,
+    pub steam_id: Option<String>,
+}
+
+#[tauri::command]
+pub fn steam_settings(state: State<'_, AppState>) -> Result<SteamSettings> {
+    let has_key = metadata::get_key(crate::library_import::STEAM_KEY_NAME)?.is_some();
+    let steam_id = state.with_connection(library_import::remembered_steam_id)?;
+    Ok(SteamSettings {
+        has_key,
+        steam_id: steam_id.filter(|id| !id.trim().is_empty()),
+    })
+}
+
+/// Imports a Steam account's whole library.
+///
+/// Needs a free Steam Web API key and the account's SteamID64; the profile's
+/// game details must be public or Steam answers with nothing.
+#[tauri::command]
+pub fn steam_library_import(
+    state: State<'_, AppState>,
+    key: Option<String>,
+    steam_id: String,
+    fetch_covers: bool,
+) -> Result<LibraryImportReport> {
+    let steam_id = steam_id.trim().to_string();
+    if steam_id.is_empty() || !steam_id.chars().all(|character| character.is_ascii_digit()) {
+        return Err(Error::Validation(
+            "a SteamID64 is 17 digits, found under your profile's URL.".into(),
+        ));
+    }
+
+    // A key typed into the dialog is stored so the next import does not ask again.
+    if let Some(key) = key
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty())
+    {
+        metadata::set_key(crate::library_import::STEAM_KEY_NAME, &key)?;
+    }
+
+    let stored = metadata::get_key(crate::library_import::STEAM_KEY_NAME)?;
+    let Some(api_key) = stored else {
+        return Err(Error::Validation(
+            "Steam needs a Web API key. Create one at steamcommunity.com/dev/apikey.".into(),
+        ));
+    };
+
+    state.with_connection(|connection| {
+        let report = library_import::import_steam(
+            connection,
+            &state.paths,
+            http()?,
+            &api_key,
+            &steam_id,
+            fetch_covers,
+        )?;
+        library_import::remember_steam_id(connection, &steam_id)?;
+        Ok(report)
+    })
+}
+
+/// Imports GOG games from Heroic's `gog_library.json`.
+///
+/// GOG has no public library API, so this reads the file its launcher keeps.
+#[tauri::command]
+pub async fn gog_library_import(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    path: Option<String>,
+    fetch_covers: bool,
+) -> Result<Option<LibraryImportReport>> {
+    let file = match path {
+        Some(path) => std::path::PathBuf::from(path),
+        None => match library_import::heroic_library_path() {
+            Some(path) => path,
+            None => {
+                // No Heroic cache: ask for the file rather than guessing.
+                let Some(chosen) = pick_open(app, "GOG library", vec!["json"]).await? else {
+                    return Ok(None);
+                };
+                chosen
+            }
+        },
+    };
+
+    state
+        .with_connection(|connection| {
+            library_import::import_gog(connection, &state.paths, http()?, &file, fetch_covers)
+        })
+        .map(Some)
 }
 
 fn stamp_for_name() -> String {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog } from "../../components/ui";
+import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
@@ -14,7 +14,9 @@ import type {
   FileImportPreview,
   ImporterInfo,
   ImportReport,
+  LibraryImportReport,
   ProviderInfo,
+  SteamSettings,
 } from "../../lib/types";
 
 interface Props {
@@ -276,6 +278,8 @@ export function SettingsDialog({
         onNotice={onNotice}
         onError={onError}
       />
+
+      <StoreLibrariesSection onChanged={onChanged} onNotice={onNotice} onError={onError} />
 
       <ProvidersSection providers={providers} onChanged={load} onError={onError} />
 
@@ -819,6 +823,167 @@ function ServiceImportSection({
         <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
           <p className="font-medium text-ink-100">
             {report.source}: {report.added} added · {report.skipped} skipped · {report.failed} failed
+          </p>
+          {report.errors.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-danger">
+              {report.errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Whole games libraries from a store.
+ *
+ * Steam has an API, so it needs a free key and the account's SteamID64. GOG has
+ * none, so that import reads the library file Heroic keeps on disk.
+ */
+function StoreLibrariesSection({
+  onChanged,
+  onNotice,
+  onError,
+}: {
+  onChanged: () => void;
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [steam, setSteam] = useState<SteamSettings | null>(null);
+  const [key, setKey] = useState("");
+  const [steamId, setSteamId] = useState("");
+  const [fetchCovers, setFetchCovers] = useState(false);
+  const [busy, setBusy] = useState<"steam" | "gog" | null>(null);
+  const [report, setReport] = useState<LibraryImportReport | null>(null);
+
+  useEffect(() => {
+    void api
+      .steamSettings()
+      .then((current) => {
+        setSteam(current);
+        setSteamId(current.steamId ?? "");
+      })
+      .catch(() => setSteam(null));
+  }, []);
+
+  async function importSteam() {
+    setBusy("steam");
+    setReport(null);
+    try {
+      const result = await api.steamLibraryImport(
+        key.trim() === "" ? null : key.trim(),
+        steamId.trim(),
+        fetchCovers,
+      );
+      setReport(result);
+      setKey("");
+      onNotice(`${result.added} games imported from Steam`);
+      onChanged();
+      setSteam(await api.steamSettings());
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importGog() {
+    setBusy("gog");
+    setReport(null);
+    try {
+      const result = await api.gogLibraryImport(null, fetchCovers);
+      if (!result) return;
+      setReport(result);
+      onNotice(`${result.added} games imported from GOG`);
+      onChanged();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="mt-6">
+      <h3 className="text-xs uppercase tracking-wide text-ink-500">Store libraries</h3>
+      <p className="mt-2 text-xs text-ink-500">
+        Bring in every game you own on a store. Games already in the library are skipped, and play
+        time becomes progress in hours.
+      </p>
+
+      <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/40 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink-100">Steam</span>
+          <span className="ml-auto text-xs text-ink-500">
+            {steam?.hasKey ? "API key stored" : "API key needed"}
+          </span>
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
+            SteamID64
+            <input
+              aria-label="SteamID64"
+              value={steamId}
+              onChange={(event) => setSteamId(event.target.value)}
+              placeholder="7656119…"
+              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
+            />
+          </label>
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
+            Web API key
+            <input
+              aria-label="Steam Web API key"
+              type="password"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              placeholder={steam?.hasKey ? "Replace the stored key…" : "32 hex characters"}
+              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
+            />
+          </label>
+          <Button onClick={() => void importSteam()} disabled={busy !== null || steamId.trim() === ""}>
+            {busy === "steam" ? "Importing…" : "Import Steam library"}
+          </Button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-ink-500">
+          A key is free at steamcommunity.com/dev/apikey, and the SteamID64 is in your profile URL.
+          The profile's game details must be public.
+        </p>
+      </div>
+
+      <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink-100">GOG</span>
+          <span className="ml-auto text-xs text-ink-500">no public API</span>
+        </div>
+        <p className="mt-1 text-[11px] text-ink-500">
+          GOG does not offer a library API, so this reads the cache Heroic keeps at
+          <code className="mx-1">~/.config/heroic/store_cache/gog_library.json</code>. If it is not
+          there, you pick the file.
+        </p>
+        <Button className="mt-2" onClick={() => void importGog()} disabled={busy !== null}>
+          {busy === "gog" ? "Importing…" : "Import GOG library"}
+        </Button>
+      </div>
+
+      <label className="mt-2 flex items-center gap-2 text-xs text-ink-300">
+        <input
+          type="checkbox"
+          checked={fetchCovers}
+          onChange={(event) => setFetchCovers(event.target.checked)}
+        />
+        Download cover art for imported games (slower)
+      </label>
+
+      {report && (
+        <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
+          <p className="font-medium text-ink-100">
+            {report.source}: {report.added} added · {report.skipped} already here ·{" "}
+            {report.failed} failed
+            {report.covers > 0 ? ` · ${report.covers} covers` : ""}
           </p>
           {report.errors.length > 0 && (
             <ul className="mt-1 list-inside list-disc text-danger">

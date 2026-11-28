@@ -8,6 +8,29 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-28
+
+### Added
+
+- **Import a whole Steam library.** Settings → Store libraries asks for a free Steam Web API key
+  (`steamcommunity.com/dev/apikey`) and the account's SteamID64, then adds every owned game: played
+  time becomes progress in hours, games already linked or already in the library are skipped, and
+  cover art can be downloaded on request. The profile's game details must be public, and the app
+  says so when Steam returns nothing.
+- **Import a GOG library.** GOG publishes no library API, so this reads the cache Heroic keeps at
+  `~/.config/heroic/store_cache/gog_library.json` — auto-detected, or chosen by hand if absent.
+  There is no pretending otherwise in the UI: it says which file it reads.
+- **A settings key/value store** (`settings`, already in the schema) is now used to remember the
+  SteamID, so the second import is one click.
+
+### Fixed
+
+- **Selecting an entry no longer pushes the list down.** "N selected", Set status, Move to trash and
+  Clear moved into the library toolbar, replacing the view controls while a selection is active, so
+  the toolbar keeps its height.
+
+## [1.1.0] - 2026-11-28
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

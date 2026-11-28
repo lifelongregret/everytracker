@@ -7,6 +7,7 @@ pub mod entries;
 pub mod external_ids;
 pub mod migrations;
 pub mod models;
+pub mod settings;
 pub mod shows;
 pub mod tags;
 

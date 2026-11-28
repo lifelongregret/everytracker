@@ -54,6 +54,9 @@ const { apiMock } = vi.hoisted(() => {
       importerList: command(),
       importerPreview: command(),
       importerCommit: command(),
+      steamSettings: command(),
+      steamLibraryImport: command(),
+      gogLibraryImport: command(),
       emptyTrash: command(),
       entrySeasons: command(),
       addSeason: command(),
@@ -83,6 +86,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
     apiMock.suggestEntries.mockResolvedValue([]);
 
     await renderApp();
@@ -101,6 +105,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
     apiMock.suggestEntries.mockResolvedValue([]);
 
     await renderApp();
@@ -136,6 +141,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
     apiMock.suggestEntries.mockResolvedValue([]);
 
     await renderApp();
@@ -160,8 +166,41 @@ describe("app shell", () => {
     expect(await screen.findByText(appStatus.dbPath)).toBeInTheDocument();
     expect(screen.getByText("ok")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /export archive/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^import/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^import…/i })).toBeInTheDocument();
     expect(await screen.findByText(/1 kept/)).toBeInTheDocument();
+  });
+
+  it("imports a Steam library with the id and key typed into settings", async () => {
+    apiMock.appStatus.mockResolvedValue(appStatus);
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([]);
+    apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamLibraryImport.mockResolvedValue({
+      source: "Steam",
+      added: 214,
+      skipped: 12,
+      failed: 0,
+      covers: 0,
+      errors: [],
+    });
+
+    await renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+
+    await userEvent.type(await screen.findByLabelText("SteamID64"), "76561198000000000");
+    await userEvent.type(screen.getByLabelText("Steam Web API key"), "ABCDEF0123456789");
+    await userEvent.click(screen.getByRole("button", { name: /import steam library/i }));
+
+    expect(apiMock.steamLibraryImport).toHaveBeenCalledWith(
+      "ABCDEF0123456789",
+      "76561198000000000",
+      false,
+    );
+    expect(await screen.findByText(/Steam: 214 added · 12 already here · 0 failed/)).toBeInTheDocument();
   });
 
   it("reports what an import did", async () => {
@@ -172,6 +211,7 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
     apiMock.suggestEntries.mockResolvedValue([]);
     apiMock.importLibrary.mockResolvedValue({
       source: "library.backlog",
@@ -184,7 +224,7 @@ describe("app shell", () => {
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    await userEvent.click(await screen.findByRole("button", { name: /^import/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /^import…/i }));
 
     expect(
       await screen.findByText(/library.backlog: 4 added · 2 skipped · 1 failed · 3 covers/),

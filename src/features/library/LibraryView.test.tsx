@@ -151,6 +151,26 @@ describe("LibraryView", () => {
     );
   });
 
+  it("keeps the selection actions in the toolbar, so the list does not move", async () => {
+    apiMock.listEntries.mockResolvedValue([
+      makeEntry({ id: 1, title: "Hades", mediaType: "game", status: "not_played" }),
+    ]);
+    apiMock.listTags.mockResolvedValue([]);
+
+    renderLibrary();
+    await screen.findByText("Hades (2021)");
+    await userEvent.click(screen.getByRole("button", { name: "List view" }));
+    const row = screen.getByText("Hades (2021)").closest("tr");
+    const before = row?.getBoundingClientRect().top;
+
+    await userEvent.click(screen.getByLabelText("Select Hades"));
+
+    // The actions join the toolbar row instead of adding one above the table.
+    const group = screen.getByRole("group", { name: "Selection actions" });
+    expect(group).toBeInTheDocument();
+    expect(row?.getBoundingClientRect().top).toBe(before);
+  });
+
   it("offers a bulk status only when the selection shares a type", async () => {
     apiMock.listEntries.mockResolvedValue([
       makeEntry({ id: 1, title: "Hades", mediaType: "game", status: "not_played" }),
@@ -171,7 +191,7 @@ describe("LibraryView", () => {
     // Adding a movie makes the selection mixed.
     await userEvent.click(screen.getByLabelText("Select Arrival"));
     expect(screen.queryByLabelText("Set status for selected")).not.toBeInTheDocument();
-    expect(screen.getByText(/select entries of one type/i)).toBeInTheDocument();
+    expect(screen.getByText(/one type at a time for status/i)).toBeInTheDocument();
   });
 
   it("sorts by a custom field once one exists", async () => {

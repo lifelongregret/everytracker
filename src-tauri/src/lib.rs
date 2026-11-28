@@ -14,6 +14,7 @@ pub mod error;
 pub mod export;
 pub mod import;
 pub mod importers;
+pub mod library_import;
 pub mod metadata;
 pub mod paths;
 pub mod timeutil;
@@ -127,6 +128,9 @@ pub fn run() {
             commands::importer_list,
             commands::importer_preview,
             commands::importer_commit,
+            commands::steam_library_import,
+            commands::gog_library_import,
+            commands::steam_settings,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

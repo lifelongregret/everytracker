@@ -16,10 +16,12 @@ import type {
   FileImportPreview,
   FileImportReport,
   ImporterInfo,
+  LibraryImportReport,
   MediaType,
   ProviderDetails,
   ProviderInfo,
   SearchHit,
+  SteamSettings,
   NewCredit,
   NewEntry,
   Season,
@@ -86,6 +88,15 @@ export const api = {
 
   importerCommit: (importer: string, path: string) =>
     invoke<FileImportReport>("importer_commit", { importer, path }),
+
+  // Whole store libraries
+  steamSettings: () => invoke<SteamSettings>("steam_settings"),
+
+  steamLibraryImport: (key: string | null, steamId: string, fetchCovers: boolean) =>
+    invoke<LibraryImportReport>("steam_library_import", { key, steamId, fetchCovers }),
+
+  gogLibraryImport: (path: string | null, fetchCovers: boolean) =>
+    invoke<LibraryImportReport | null>("gog_library_import", { path, fetchCovers }),
 
   // Metadata
   metadataProviders: () => invoke<ProviderInfo[]>("metadata_providers"),
