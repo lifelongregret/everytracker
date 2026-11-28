@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
-import type { Theme } from "../../lib/theme";
+import { FONT_SIZES } from "../../lib/theme";
+import type { FontSize, Theme } from "../../lib/theme";
 import type {
   AppStatus,
   BackupInfo,
@@ -28,6 +30,8 @@ interface Props {
   onError: (message: string) => void;
   theme: Theme;
   onTheme: (theme: Theme) => void;
+  fontSize: FontSize;
+  onFontSize: (size: FontSize) => void;
 }
 
 /**
@@ -44,6 +48,8 @@ export function SettingsDialog({
   onError,
   theme,
   onTheme,
+  fontSize,
+  onFontSize,
 }: Props) {
   const [trash, setTrash] = useState<Entry[]>([]);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
@@ -125,8 +131,21 @@ export function SettingsDialog({
             </Button>
           ))}
         </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs uppercase tracking-wide text-ink-500">Text size</span>
+          {FONT_SIZES.map((size) => (
+            <Button
+              key={size}
+              onClick={() => onFontSize(size)}
+              className={fontSize === size ? "border-accent-400 text-ink-100" : ""}
+            >
+              {size}px
+            </Button>
+          ))}
+        </div>
+
         <p className="mt-2 text-xs text-ink-500">
-          Theme is remembered on this machine. The library itself is unaffected.
+          Theme and size are remembered on this machine. The library itself is unaffected.
         </p>
       </section>
 
@@ -169,43 +188,7 @@ export function SettingsDialog({
         )}
       </section>
 
-      <section className="mt-6">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">Backups</h3>
-        <p className="mt-2 text-xs text-ink-500">
-          A copy is taken every time the app starts, and the newest three are kept.
-        </p>
-        <div className="mt-2 flex items-center gap-2">
-          <Button
-            onClick={() =>
-              void guarded(async () => {
-                const saved = await api.createBackup();
-                if (saved) onNotice("Backup written");
-              })
-            }
-            disabled={busy}
-          >
-            Back up now
-          </Button>
-          <span className="text-xs text-ink-500">
-            {backups.length === 0
-              ? "No backups yet"
-              : `${backups.length} kept · newest ${backups[0]?.fileName}`}
-          </span>
-        </div>
-        {backups.length > 0 && (
-          <ul className="mt-2 max-h-32 overflow-y-auto text-xs text-ink-500">
-            {backups.map((backup) => (
-              <li key={backup.path} className="flex justify-between gap-3 py-1">
-                <span className="truncate">{backup.fileName}</span>
-                <span className="shrink-0 tabular-nums">
-                  {(backup.size / 1024).toFixed(0)} KB
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
+      
       <section className="mt-6">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-xs uppercase tracking-wide text-ink-500">
@@ -286,6 +269,43 @@ export function SettingsDialog({
       <ProvidersSection providers={providers} onChanged={load} onError={onError} />
 
       <CustomFieldsSection fields={fields} busy={busy} onChanged={load} onError={onError} />
+
+      <section className="mt-6">
+        <h3 className="text-xs uppercase tracking-wide text-ink-500">Backups</h3>
+        <p className="mt-2 text-xs text-ink-500">
+          A copy is taken every time the app starts, and the newest three are kept.
+        </p>
+        <div className="mt-2 flex items-center gap-2">
+          <Button
+            onClick={() =>
+              void guarded(async () => {
+                const saved = await api.createBackup();
+                if (saved) onNotice("Backup written");
+              })
+            }
+            disabled={busy}
+          >
+            Back up now
+          </Button>
+          <span className="text-xs text-ink-500">
+            {backups.length === 0
+              ? "No backups yet"
+              : `${backups.length} kept · newest ${backups[0]?.fileName}`}
+          </span>
+        </div>
+        {backups.length > 0 && (
+          <ul className="mt-2 max-h-32 overflow-y-auto text-xs text-ink-500">
+            {backups.map((backup) => (
+              <li key={backup.path} className="flex justify-between gap-3 py-1">
+                <span className="truncate">{backup.fileName}</span>
+                <span className="shrink-0 tabular-nums">
+                  {(backup.size / 1024).toFixed(0)} KB
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="mt-6">
         <h3 className="text-xs uppercase tracking-wide text-ink-500">Diagnostics</h3>
@@ -645,7 +665,11 @@ function ProvidersSection({
                     : "text-ink-500"
                 }`}
               >
-                {provider.requiresKey ? (provider.hasKey ? "key stored" : "needs a key") : "no key needed"}
+                {provider.requiresKey
+                  ? provider.hasKey
+                    ? "key stored"
+                    : "key needed"
+                  : "no key needed"}
               </span>
             </div>
 
@@ -957,8 +981,8 @@ function CoverArtSection({
       <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-ink-100">SteamGridDB</span>
-          <span className="ml-auto text-xs text-ink-500">
-            {hasGridKey ? "SteamGridDB key stored" : "SteamGridDB key needed"}
+          <span className={`ml-auto text-xs ${hasGridKey ? "text-ok" : "text-warn"}`}>
+            {hasGridKey ? "key stored" : "key needed"}
           </span>
         </div>
         <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -1010,8 +1034,18 @@ function CoverArtSection({
           )}
         </div>
         <p className="mt-1 text-[11px] text-ink-500">
-          Portrait art is fetched automatically for games you add or import. A key is free at
-          steamgriddb.com/profile/preferences/api.
+          Portrait art is fetched automatically for games you add or import.{" "}
+          <button
+            type="button"
+            onClick={() =>
+              void openUrl("https://www.steamgriddb.com/profile/preferences/api").catch((cause) =>
+                onError(describeError(cause)),
+              )
+            }
+            className="text-accent-400 hover:underline"
+          >
+            Get a free SteamGridDB key
+          </button>
         </p>
       </div>
 

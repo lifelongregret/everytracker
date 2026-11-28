@@ -2,10 +2,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
-import { applyTheme, loadTheme } from "./lib/theme";
+import { applyFontSize, applyTheme, loadFontSize, loadTheme } from "./lib/theme";
 
-// Before the first paint, so the window never flashes the wrong theme.
+// Before the first paint, so the window never flashes the wrong theme or size.
 applyTheme(loadTheme());
+applyFontSize(loadFontSize());
 
 const container = document.getElementById("root");
 if (!container) {

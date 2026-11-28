@@ -200,6 +200,69 @@ describe("app shell", () => {
     expect(screen.queryByLabelText("SteamID64")).not.toBeInTheDocument();
   });
 
+  it("scales the interface from the text size buttons", async () => {
+    apiMock.appStatus.mockResolvedValue(appStatus);
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([]);
+    apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
+
+    await renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+
+    for (const size of ["12px", "18px", "24px", "32px"]) {
+      expect(screen.getByRole("button", { name: size })).toBeInTheDocument();
+    }
+
+    await userEvent.click(screen.getByRole("button", { name: "24px" }));
+    expect(document.documentElement.style.fontSize).toBe("24px");
+  });
+
+  it("says a key is needed, in yellow, for the providers that need one", async () => {
+    apiMock.appStatus.mockResolvedValue(appStatus);
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.metadataProviders.mockResolvedValue([
+      {
+        id: "tmdb",
+        label: "TMDB",
+        mediaTypes: ["movie", "show"],
+        requiresKey: true,
+        hasKey: false,
+        attribution: null,
+      },
+      {
+        id: "openlibrary",
+        label: "Open Library",
+        mediaTypes: ["book"],
+        requiresKey: false,
+        hasKey: false,
+        attribution: null,
+      },
+    ]);
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
+
+    await renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+
+    const needed = await screen.findAllByText("key needed");
+    // SteamGridDB and TMDB both read "key needed".
+    expect(needed.length).toBe(2);
+    for (const label of needed) {
+      expect(label).toHaveClass("text-warn");
+    }
+    // A keyless provider is not listed at all.
+    expect(screen.queryByText("Open Library")).not.toBeInTheDocument();
+  });
+
   it("imports the games installed on this machine without a key", async () => {
     apiMock.appStatus.mockResolvedValue(appStatus);
     apiMock.listEntries.mockResolvedValue([]);

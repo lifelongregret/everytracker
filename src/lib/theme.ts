@@ -48,3 +48,28 @@ export function watchSystemTheme(onChange: () => void): () => void {
   query.addEventListener("change", listener);
   return () => query.removeEventListener("change", listener);
 }
+
+/* ------------------------------------------------------------- font size */
+
+export const FONT_SIZES = [12, 18, 24, 32] as const;
+export type FontSize = (typeof FONT_SIZES)[number];
+
+const FONT_KEY = "everytracker.fontSize";
+
+export function loadFontSize(): FontSize {
+  const stored = Number(storage()?.getItem(FONT_KEY));
+  return (FONT_SIZES as readonly number[]).includes(stored) ? (stored as FontSize) : 18;
+}
+
+/**
+ * Everything in the app is sized in `rem`, so the root font size scales the
+ * whole interface rather than just the text.
+ */
+export function applyFontSize(size: FontSize): void {
+  document.documentElement.style.fontSize = `${size}px`;
+}
+
+export function saveFontSize(size: FontSize): void {
+  storage()?.setItem(FONT_KEY, String(size));
+  applyFontSize(size);
+}

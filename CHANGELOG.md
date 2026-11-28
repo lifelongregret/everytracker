@@ -8,6 +8,23 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-28
+
+### Added
+
+- **Text size**, under Settings → Appearance: 12px, 18px, 24px or 32px. The whole interface is
+  sized in `rem`, so this scales everything from one root value, and the choice is remembered.
+
+### Changed
+
+- **Backups moved to the bottom of Settings**, directly above Diagnostics.
+- **TMDB and SteamGridDB now read "key needed" in warning yellow** when they have no key, and
+  "key stored" when they do.
+- **The SteamGridDB instruction is a link**: "Get a free SteamGridDB key" opens the page in the
+  browser instead of printing the URL.
+
+## [1.4.0] - 2026-11-28
+
 ## [1.4.0] - 2026-11-28
 
 ### Removed

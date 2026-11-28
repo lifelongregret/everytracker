@@ -8,8 +8,16 @@ import { TierListView } from "./features/tierlist/TierListView";
 import { CreditsView } from "./features/credits/CreditsView";
 import { SettingsDialog } from "./features/settings/SettingsDialog";
 import { Logo } from "./components/Logo";
-import { applyTheme, loadTheme, saveTheme, watchSystemTheme } from "./lib/theme";
-import type { Theme } from "./lib/theme";
+import {
+  applyFontSize,
+  applyTheme,
+  loadFontSize,
+  loadTheme,
+  saveFontSize,
+  saveTheme,
+  watchSystemTheme,
+} from "./lib/theme";
+import type { FontSize, Theme } from "./lib/theme";
 import type { AppStatus } from "./lib/types";
 
 type Tab = "tierlist" | "library" | "credits";
@@ -37,6 +45,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [theme, setTheme] = useState<Theme>(() => loadTheme());
+  const [fontSize, setFontSize] = useState<FontSize>(() => loadFontSize());
 
   const notify = useCallback((message: string, tone: Toast["tone"] = "info") => {
     const id = Date.now() + Math.random();
@@ -62,6 +71,10 @@ export default function App() {
   useEffect(() => {
     void refreshStatus();
   }, [refreshStatus]);
+
+  useEffect(() => {
+    applyFontSize(fontSize);
+  }, [fontSize]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -164,6 +177,11 @@ export default function App() {
           onTheme={(next) => {
             setTheme(next);
             saveTheme(next);
+          }}
+          fontSize={fontSize}
+          onFontSize={(next) => {
+            setFontSize(next);
+            saveFontSize(next);
           }}
         />
       )}
