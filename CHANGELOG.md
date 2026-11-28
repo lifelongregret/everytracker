@@ -8,6 +8,23 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-11-28
+
+### Fixed
+
+- **Dialogs are now driven directly instead of through the plugin's blocking helpers.** Those
+  helpers `unwrap` an internal rendezvous channel, so any unexpected close aborts the process; this
+  waits on its own channel with a five minute timeout and treats a dropped one as "cancelled". It
+  covers Import, Export, Save as image, Choose file and the GOG file picker.
+
+### Added
+
+- **A panic hook.** A crash now writes `crash-<timestamp>.txt` with the message and a backtrace into
+  the app data folder, and logs it. Release builds abort on panic, so without this a crash left no
+  trace at all — this is what makes the next report diagnosable.
+
+## [1.3.1] - 2026-11-28
+
 ## [1.3.1] - 2026-11-28
 
 ### Fixed

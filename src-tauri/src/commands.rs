@@ -704,10 +704,17 @@ async fn pick_open(
     use tauri_plugin_dialog::DialogExt;
 
     let chosen = tauri::async_runtime::spawn_blocking(move || {
+        let (tx, rx) = std::sync::mpsc::channel();
+
         app.dialog()
             .file()
             .add_filter(filter, &extensions)
-            .blocking_pick_file()
+            .pick_file(move |path| {
+                let _ = tx.send(path);
+            });
+
+        rx.recv_timeout(std::time::Duration::from_secs(300))
+            .unwrap_or_default()
     })
     .await
     .map_err(|error| Error::Internal(format!("the open dialog failed: {error}")))?;

@@ -37,6 +37,30 @@ fn init_logging() {
         .try_init();
 }
 
+/// Writes a panic to the log and to `crash-<stamp>.txt` in the data directory.
+///
+/// Release builds abort on panic, so this is the only trace a crash leaves. It
+/// deliberately does nothing that could itself panic.
+fn install_panic_hook(crash_dir: std::path::PathBuf) {
+    let previous = std::panic::take_hook();
+
+    std::panic::set_hook(Box::new(move |info| {
+        let message = info.to_string();
+        let backtrace = std::backtrace::Backtrace::force_capture().to_string();
+        let stamp = crate::timeutil::now_utc_rfc3339().replace(':', "-");
+
+        tracing::error!(panic = %message, "the application crashed");
+
+        let file = crash_dir.join(format!("crash-{stamp}.txt"));
+        let body = format!("{message}\n\n{backtrace}\n");
+        if std::fs::write(&file, body).is_ok() {
+            tracing::error!(path = %file.display(), "crash report written");
+        }
+
+        previous(info);
+    }));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     init_logging();
@@ -56,6 +80,8 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let paths = AppPaths::new(data_dir);
             paths.ensure_dirs()?;
+
+            install_panic_hook(paths.data_dir().to_path_buf());
 
             let connection = db::open(&paths.db_file())?;
             tracing::info!(
