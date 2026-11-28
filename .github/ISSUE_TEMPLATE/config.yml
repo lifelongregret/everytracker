@@ -3,3 +3,6 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/lifelongregret/everytracker/security/advisories/new
     about: Please report security problems privately, never in a public issue.
+  - name: Fork and build your own version
+    url: https://github.com/lifelongregret/everytracker/fork
+    about: Changes are not accepted as pull requests. Fork the repository and adapt it to your needs.

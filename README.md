@@ -76,6 +76,12 @@ contract/             JSON fixtures that pin the Rust <-> TypeScript contract
 All provider fetching will happen in Rust, never in the webview: it keeps API keys out of the
 JavaScript bundle and sidesteps CORS.
 
+## Contributing
+
+Pull requests are **not** accepted — `main` is the author's history. Fork the repository if you
+want to change something, or open an issue for a bug or a feature. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

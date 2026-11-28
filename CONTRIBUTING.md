@@ -1,7 +1,20 @@
 # Contributing
 
-Thanks for looking. This is a small, opinionated project; the notes below are what keep it
-maintainable.
+Thanks for looking. This is a personal project that happens to be open source; the notes below are
+what keep it maintainable.
+
+## How this repository accepts changes
+
+**Pull requests are disabled at the repository level.** There is no "New pull request" button, and
+this is deliberate: `main` is the author's own history and nobody else writes to it.
+
+- **Want to change something?** Fork the repository and work in your fork. You may keep it private
+  or publish it under the same licence (GPL-3.0-or-later).
+- **Found a bug, or want a feature?** [Open an issue](https://github.com/lifelongregret/everytracker/issues).
+  Reproducible reports are genuinely useful.
+- **Found a security problem?** Follow [SECURITY.md](SECURITY.md) and never open a public issue.
+
+Forks are welcome, and so are issues. Merges are not.
 
 ## Getting set up
 
@@ -12,7 +25,10 @@ pnpm tauri dev
 
 Linux needs `webkit2gtk-4.1`. See the README for per-distro package names.
 
-## Before opening a pull request
+## Before pushing to `main`
+
+`main` is protected against deletion and force-pushes, but not against the author pushing to it, so
+the checks are run locally first:
 
 ```bash
 cargo fmt --manifest-path src-tauri/Cargo.toml
@@ -21,7 +37,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm typecheck && pnpm lint && pnpm test
 ```
 
-CI runs exactly these, plus a release build on Linux, macOS and Windows.
+CI re-runs exactly these on every push, plus a release build on Linux, macOS and Windows. A red run
+on `main` is treated as a bug in the last push and fixed immediately.
 
 ## Architecture rules
 
@@ -70,4 +87,5 @@ docs: explain the date conventions
 
 ## Licensing
 
-By contributing you agree that your contribution is licensed under GPL-3.0-or-later.
+The project is GPL-3.0-or-later. A fork is a derived work, so keep it under the same licence and
+keep the copyright notices intact.
