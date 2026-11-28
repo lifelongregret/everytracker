@@ -41,6 +41,10 @@ These are not stylistic preferences; breaking them has caused real bugs.
 7. **Grades are derived in SQL, never stored.** If you need the mapping elsewhere, use the shared
    vector in `contract/grade-vector.json`.
 8. **Migrations are append-only.** Once a migration has shipped, add a new one.
+9. **Keep `@tauri-apps/*` npm packages on the same minor as the Rust crates.** Pairing
+   `@tauri-apps/api` 2.12 with the `tauri` 2.11 crate triggers a version-mismatch warning and can
+   drift in behaviour. Bump both together; if Cargo refuses to resolve the matching crate, look at
+   `rust-version` in `src-tauri/Cargo.toml` — it caps which dependency versions Cargo will pick.
 
 ## Database changes
 
