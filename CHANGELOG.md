@@ -8,6 +8,18 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-11-28
+
+### Changed
+
+- **Keyboard shortcuts removed**, from the app and from the README. Every action has a visible
+  control. Dialogs still close with `Esc`, and forms still submit with `Enter`.
+- **New grade and score colours**, on a green-to-red ramp: F green, C yellow, B amber, A orange,
+  S vivid red. S and a score of 10 glow.
+- **Ten is written `10/10` again**, in the grid, the list, the editor and the exported image.
+
+## [1.0.1] - 2026-11-28
+
 ## [1.0.1] - 2026-11-28
 
 Fixes for the first release.
@@ -27,6 +39,10 @@ Fixes for the first release.
 
 ### Changed
 
+- **Keyboard shortcuts are gone.** Every action is a visible control; nothing is hidden behind a
+  key combination. (`Mod+K`, `Mod+N`, `Mod+1..3` removed.)
+- **Grades and scores are colour-coded** on a green-to-red ramp — F green, C yellow, B amber,
+  A orange, S red — with S and 10/10 glowing. Ten is written `10/10` again instead of a star.
 - **macOS support dropped.** No macOS builds, no macOS job in CI.
 - **Windows ships the NSIS installer only**; the MSI is gone.
 - **One checksum file per artifact** (`File.AppImage.sha256sum`) instead of a single list.

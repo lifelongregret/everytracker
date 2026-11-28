@@ -87,10 +87,10 @@ describe("buildTierListSvg", () => {
     expect(svg).not.toContain("<Odd>");
   });
 
-  it("labels the top score row with a star and counts ten rows", () => {
+  it("labels every score row with its number, ten included", () => {
     const scoreRows = Array.from({ length: 11 }, (_, index) => ({
       key: index === 10 ? "none" : `score-${10 - index}`,
-      label: index === 10 ? "Unrated" : index === 0 ? "★" : String(10 - index),
+      label: index === 10 ? "–" : String(10 - index),
       entries: [],
     }));
 
@@ -102,7 +102,8 @@ describe("buildTierListSvg", () => {
       generatedOn: "28 Nov 2026",
     });
 
-    expect(svg).toContain(">★<");
+    expect(svg).toContain(">10<");
+    expect(svg).not.toContain("★");
     expect(svg).toContain("tier list by score");
   });
 

@@ -506,7 +506,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
                         : "border border-surface-600 text-ink-300 hover:border-accent-400"
                     } ${value === 10 && active ? "text-gold-400" : ""}`}
                   >
-                    {value === 10 ? "★" : value}
+                    {value}
                   </button>
                 );
               })}

@@ -44,9 +44,8 @@ describe("LibraryView", () => {
     renderLibrary();
 
     expect(await screen.findByText("Dune (2021)")).toBeInTheDocument();
-    // A ten renders as a bare star, never "10/10".
-    expect(screen.getByText("★")).toBeInTheDocument();
-    expect(screen.queryByText("10/10")).not.toBeInTheDocument();
+    // Every score, ten included, reads as "n/10".
+    expect(screen.getByText("10/10")).toBeInTheDocument();
     expect(screen.getByText("8/10")).toBeInTheDocument();
     // Both badges also sit inside a positioned wrapper, so query all matches.
     expect(screen.getAllByText("B").length).toBeGreaterThan(0);

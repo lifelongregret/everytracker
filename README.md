@@ -130,17 +130,6 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm typecheck && pnpm lint && pnpm test
 ```
 
-## Keyboard shortcuts
-
-| Keys | Action |
-|---|---|
-| `Mod/⌘+K` | Search the library |
-| `Mod/⌘+N` | Add an entry |
-| `Mod/⌘+1` | TierList |
-| `Mod/⌘+2` | Library |
-| `Mod/⌘+3` | Credits |
-| `Esc` | Close the open dialog |
-
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

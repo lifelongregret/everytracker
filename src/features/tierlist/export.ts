@@ -1,3 +1,4 @@
+import { SCORE_FILLS } from "../../lib/format";
 import type { Entry } from "../../lib/types";
 import type { TierMode, TierRow } from "../../lib/tierlist";
 
@@ -38,13 +39,21 @@ const COLORS = {
   red: "#fca5a5",
 } as const;
 
+/**
+ * The exported image uses the same fills as the screen, so a shared tier list
+ * looks like the app it came from.
+ */
 const GRADE_COLORS: Record<string, string> = {
-  S: COLORS.gold,
-  A: COLORS.emerald,
-  B: COLORS.sky,
-  C: COLORS.amber,
-  F: COLORS.red,
+  S: "#FF3B5C",
+  A: "#FF8A2B",
+  B: "#FFC93C",
+  C: "#E6F44A",
+  F: "#7BE86B",
 };
+
+const GLOW = `<filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+  <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#FF3B5C" flood-opacity="0.85" />
+</filter>`;
 
 export interface ExportInput {
   rows: TierRow[];
@@ -82,7 +91,7 @@ function labelFor(entry: Entry): string {
 
 function scoreText(entry: Entry): string {
   if (entry.rating === null) return "—";
-  return entry.rating === 10 ? "★" : `${entry.rating}/10`;
+  return `${entry.rating}/10`;
 }
 
 function cardsPerLine(): number {
@@ -117,16 +126,17 @@ function renderCard(
 
   const badgeY = coverY + 8;
   const gradeLabel = entry.grade ?? "—";
-  const gradeFill = entry.grade ? (GRADE_COLORS[entry.grade] ?? COLORS.ink) : COLORS.muted;
+  const gradeFill = entry.grade ? (GRADE_COLORS[entry.grade] ?? COLORS.ink) : "#000";
+  const scoreFill = entry.rating === null ? "#000" : (SCORE_FILLS[entry.rating] ?? "#000");
 
   return `
     <defs><clipPath id="${clipId}"><rect x="${x}" y="${coverY}" width="${LAYOUT.cardWidth}" height="${LAYOUT.coverHeight}" rx="8" /></clipPath></defs>
     <rect x="${x}" y="${coverY}" width="${LAYOUT.cardWidth}" height="${LAYOUT.coverHeight}" rx="8" fill="${COLORS.surface}" stroke="${COLORS.border}" />
     ${artwork}
-    <rect x="${x + 6}" y="${badgeY}" width="46" height="20" rx="5" fill="#000" fill-opacity="0.62" />
-    <text x="${x + 29}" y="${badgeY + 14}" font-size="11" font-weight="600" fill="${entry.rating === 10 ? COLORS.gold : COLORS.ink}" text-anchor="middle">${escapeXml(scoreText(entry))}</text>
-    <rect x="${x + LAYOUT.cardWidth - 30}" y="${badgeY}" width="24" height="20" rx="5" fill="#000" fill-opacity="0.62" />
-    <text x="${x + LAYOUT.cardWidth - 18}" y="${badgeY + 14}" font-size="11" font-weight="700" fill="${gradeFill}" text-anchor="middle">${escapeXml(gradeLabel)}</text>
+    <rect x="${x + 6}" y="${badgeY}" width="46" height="20" rx="5" fill="${scoreFill}" fill-opacity="${entry.rating === null ? 0.55 : 1}" ${entry.rating === 10 ? 'filter="url(#glow)"' : ""} />
+    <text x="${x + 29}" y="${badgeY + 14}" font-size="11" font-weight="700" fill="${entry.rating === null ? "#c9d1dc" : "#141414"}" text-anchor="middle">${escapeXml(scoreText(entry))}</text>
+    <rect x="${x + LAYOUT.cardWidth - 30}" y="${badgeY}" width="24" height="20" rx="5" fill="${gradeFill}" fill-opacity="${entry.grade ? 1 : 0.55}" ${entry.grade === "S" ? 'filter="url(#glow)"' : ""} />
+    <text x="${x + LAYOUT.cardWidth - 18}" y="${badgeY + 14}" font-size="11" font-weight="700" fill="${entry.grade ? "#141414" : "#c9d1dc"}" text-anchor="middle">${escapeXml(gradeLabel)}</text>
     <text x="${x}" y="${coverY + LAYOUT.coverHeight + 16}" font-size="11" fill="${COLORS.muted}">${escapeXml(truncate(labelFor(entry), 20))}</text>
   `;
 }
@@ -139,6 +149,7 @@ export function buildTierListSvg(input: ExportInput): BuiltImage {
   const parts: string[] = [];
   parts.push(
     `<rect x="0" y="0" width="${LAYOUT.width}" height="${height}" fill="${COLORS.background}" />`,
+    `<defs>${GLOW}</defs>`,
   );
 
   // Header
@@ -150,12 +161,21 @@ export function buildTierListSvg(input: ExportInput): BuiltImage {
   let y = LAYOUT.headerHeight;
   for (const row of input.rows) {
     const height = rowHeight(row);
-    const labelColor =
-      input.mode === "grade" ? (GRADE_COLORS[row.label] ?? COLORS.muted) : COLORS.ink;
+    // The label is a filled block, in the same colour the screen uses.
+    const labelFill =
+      input.mode === "grade"
+        ? (GRADE_COLORS[row.label] ?? null)
+        : row.key === "none"
+          ? null
+          : (SCORE_FILLS[Number(row.label)] ?? null);
+    const shining =
+      labelFill !== null && (input.mode === "grade" ? row.label === "S" : row.label === "10");
 
     parts.push(
-      `<rect x="${LAYOUT.padding}" y="${y + LAYOUT.rowPadding}" width="${LAYOUT.labelWidth - 12}" height="${height - LAYOUT.rowPadding * 2}" rx="8" fill="${COLORS.surface}" stroke="${COLORS.border}" />`,
-      `<text x="${LAYOUT.padding + (LAYOUT.labelWidth - 12) / 2}" y="${y + height / 2 + 7}" font-size="20" font-weight="700" fill="${labelColor}" text-anchor="middle">${escapeXml(row.label)}</text>`,
+      labelFill
+        ? `<rect x="${LAYOUT.padding}" y="${y + LAYOUT.rowPadding}" width="${LAYOUT.labelWidth - 12}" height="${height - LAYOUT.rowPadding * 2}" rx="8" fill="${labelFill}" ${shining ? 'filter="url(#glow)"' : ""} />`
+        : `<rect x="${LAYOUT.padding}" y="${y + LAYOUT.rowPadding}" width="${LAYOUT.labelWidth - 12}" height="${height - LAYOUT.rowPadding * 2}" rx="8" fill="${COLORS.surface}" stroke="${COLORS.border}" />`,
+      `<text x="${LAYOUT.padding + (LAYOUT.labelWidth - 12) / 2}" y="${y + height / 2 + 7}" font-size="20" font-weight="700" fill="${labelFill ? "#141414" : COLORS.muted}" text-anchor="middle">${escapeXml(row.label)}</text>`,
     );
 
     row.entries.forEach((entry, index) => {

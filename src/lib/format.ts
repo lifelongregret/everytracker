@@ -17,10 +17,9 @@ export function gradeForRating(rating: number | null | undefined): Grade | null 
   return null;
 }
 
-/** `8/10` for 1-9, a bare star for 10, an em dash when unrated. */
+/** `8/10`, or an em dash when unrated. */
 export function formatScore(rating: number | null | undefined): string {
   if (rating === null || rating === undefined) return "—";
-  if (rating === 10) return "★";
   return `${rating}/10`;
 }
 
@@ -63,15 +62,31 @@ export function formatTitleWithYear(title: string, releaseYear: number | null | 
 }
 
 /**
- * Colour for a score, from red at 1 to a shiny gold at 10.
+ * One fill per score, running from green at 1 to a vivid red at 10.
  *
- * Hue walks 0° (red) to 45° (gold) so the ramp reads as a scale rather than a
- * set of categories; the last step is brightened and glows.
+ * The steps line up with the grade anchors (10 = S, 9 = A, 8/7 = B, 6/5/4 = C,
+ * 3/2/1 = F) so the score badge and the grade badge on the same cover never
+ * contradict each other.
  */
+export const SCORE_FILLS: Record<number, string> = {
+  1: "#6FE86B",
+  2: "#8FEA5A",
+  3: "#AEEF4B",
+  4: "#CDF34A",
+  5: "#E6F44A",
+  6: "#F8EE45",
+  7: "#FFDD3C",
+  8: "#FFC93C",
+  9: "#FF8A2B",
+  10: "#FF3B5C",
+};
+
 export function scoreColour(rating: number | null | undefined): string | null {
   if (rating === null || rating === undefined) return null;
-  const clamped = Math.min(10, Math.max(1, rating));
-  const hue = ((clamped - 1) / 9) * 45;
-  const lightness = clamped === 10 ? 58 : 50;
-  return `hsl(${hue.toFixed(1)} 85% ${lightness}%)`;
+  return SCORE_FILLS[Math.min(10, Math.max(1, Math.round(rating)))] ?? null;
+}
+
+/** Ten out of ten glows, the way the S grade does. */
+export function isPerfect(rating: number | null | undefined): boolean {
+  return rating === 10;
 }

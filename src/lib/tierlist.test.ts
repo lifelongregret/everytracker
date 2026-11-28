@@ -32,7 +32,7 @@ describe("buildTiers", () => {
     );
 
     expect(rows).toHaveLength(11);
-    expect(rows[0]?.label).toBe("★");
+    expect(rows[0]?.label).toBe("10");
     expect(rows[0]?.entries.map((entry) => entry.id)).toEqual([1]);
     // 7 is the third row after the star: 10, 9, 8, 7.
     expect(rows[3]?.label).toBe("7");

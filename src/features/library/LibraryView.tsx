@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Dropdown,
@@ -73,16 +73,6 @@ export function LibraryView({
   const [everLoaded, setEverLoaded] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
-  const searchInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    function focusSearch() {
-      searchInput.current?.focus();
-      searchInput.current?.select();
-    }
-    window.addEventListener("everytracker:focus-search", focusSearch);
-    return () => window.removeEventListener("everytracker:focus-search", focusSearch);
-  }, []);
 
   // Typing should not fire a query per keystroke.
   useEffect(() => {
@@ -204,7 +194,6 @@ export function LibraryView({
       <div className="flex flex-wrap items-center gap-2 border-b border-surface-800 px-5 py-3">
         <div className="relative min-w-48 flex-1">
           <input
-            ref={searchInput}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search titles, notes and tags…"
@@ -614,7 +603,7 @@ function EntryRow({
             <option value="">—</option>
             {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
               <option key={value} value={value}>
-                {value === 10 ? "★" : `${value}/10`}
+                {`${value}/10`}
               </option>
             ))}
           </select>

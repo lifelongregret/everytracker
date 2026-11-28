@@ -68,40 +68,6 @@ export default function App() {
     return watchSystemTheme(() => applyTheme("system"));
   }, [theme]);
 
-  // Mod+K focuses search, Mod+N adds, Mod+1..3 switch tabs, Escape closes dialogs.
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey)) return;
-      switch (event.key.toLowerCase()) {
-        case "k":
-          event.preventDefault();
-          setTab("library");
-          window.dispatchEvent(new CustomEvent("everytracker:focus-search"));
-          break;
-        case "n":
-          event.preventDefault();
-          setEditor({ open: true, entryId: null });
-          break;
-        case "1":
-          event.preventDefault();
-          setTab("tierlist");
-          break;
-        case "2":
-          event.preventDefault();
-          setTab("library");
-          break;
-        case "3":
-          event.preventDefault();
-          setTab("credits");
-          break;
-        default:
-          break;
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const onSaved = useCallback(() => {
     setVersion((value) => value + 1);
     void refreshStatus();

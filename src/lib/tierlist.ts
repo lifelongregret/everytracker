@@ -46,7 +46,7 @@ export function buildTiers(entries: Entry[], mode: TierMode): TierRow[] {
     const score = 10 - index;
     return {
       key: `score-${score}`,
-      label: score === 10 ? "★" : String(score),
+      label: String(score),
       entries: [] as Entry[],
     };
   });

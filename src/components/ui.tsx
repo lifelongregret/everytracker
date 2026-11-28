@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
-import { scoreColour } from "../lib/format";
+import { isPerfect, scoreColour } from "../lib/format";
 import type { Grade, MediaType, ShowCategory } from "../lib/types";
 
 /* ------------------------------------------------------------------ button */
@@ -98,18 +98,20 @@ export function Dropdown<T extends string>({
  */
 export function ScoreBadge({ rating }: { rating: number | null }) {
   const unrated = rating === null || rating === undefined;
-  const perfect = rating === 10;
   const background = scoreColour(rating) ?? undefined;
 
   return (
     <span
       title={unrated ? "Not rated" : `${rating} out of 10`}
-      style={unrated ? undefined : { backgroundColor: background }}
+      style={{
+        backgroundColor: background,
+        boxShadow: isPerfect(rating) ? PERFECT_GLOW : undefined,
+      }}
       className={`inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums ${
         unrated ? "bg-black/55 text-white/45" : "text-[#141414]"
-      } ${perfect ? "shadow-[0_0_10px_rgba(245,196,81,0.65)]" : ""}`}
+      }`}
     >
-      {unrated ? "—" : perfect ? "★" : `${rating}/10`}
+      {unrated ? "—" : `${rating}/10`}
     </span>
   );
 }
@@ -117,20 +119,30 @@ export function ScoreBadge({ rating }: { rating: number | null }) {
 /**
  * Grades are drawn on top of cover art, so these are fixed fills rather than
  * theme tokens: they must stay legible over any photograph, in either theme.
+ * S is the best grade, so it is the hottest colour on the board.
  */
 export const GRADE_FILLS: Record<Grade, string> = {
-  S: "#f5c451",
-  A: "#6ee7b7",
-  B: "#7dd3fc",
-  C: "#fcd34d",
-  F: "#fca5a5",
+  S: "#FF3B5C",
+  A: "#FF8A2B",
+  B: "#FFC93C",
+  C: "#E6F44A",
+  F: "#7BE86B",
 };
+
+const PERFECT_GLOW = "0 0 12px rgba(255,59,92,0.75)";
 
 export function GradeBadge({ grade }: { grade: Grade | null }) {
   return (
     <span
       title={grade ? `Grade ${grade}` : "Not graded"}
-      style={grade ? { backgroundColor: GRADE_FILLS[grade] } : undefined}
+      style={
+        grade
+          ? {
+              backgroundColor: GRADE_FILLS[grade],
+              boxShadow: grade === "S" ? PERFECT_GLOW : undefined,
+            }
+          : undefined
+      }
       className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${
         grade ? "text-[#141414]" : "bg-black/55 text-white/45"
       }`}

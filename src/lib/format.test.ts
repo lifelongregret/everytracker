@@ -20,7 +20,7 @@ describe("formatScore", () => {
     expect(formatScore(1)).toBe("1/10");
     expect(formatScore(8)).toBe("8/10");
     expect(formatScore(9)).toBe("9/10");
-    expect(formatScore(10)).toBe("★");
+    expect(formatScore(10)).toBe("10/10");
   });
 
   it("renders an em dash when unrated", () => {

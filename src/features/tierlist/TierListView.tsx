@@ -173,12 +173,19 @@ function TierRowView({
         : GRADE_FILLS[row.label as Grade]
       : row.key === "none"
         ? undefined
-        : (scoreColour(Number(row.label === "★" ? 10 : row.label)) ?? undefined);
+        : (scoreColour(Number(row.label)) ?? undefined);
+
+  // The top of the board glows, in both modes.
+  const shining =
+    fill !== undefined && (mode === "grade" ? row.label === "S" : row.label === "10");
 
   return (
     <section className="flex gap-3">
       <div
-        style={fill ? { backgroundColor: fill } : undefined}
+        style={{
+          backgroundColor: fill,
+          boxShadow: shining ? "0 0 14px rgba(255,59,92,0.55)" : undefined,
+        }}
         className={`flex w-14 shrink-0 items-center justify-center rounded-lg border ${
           fill ? "border-transparent" : "border-surface-700 bg-surface-900"
         }`}
