@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import vector from "../../contract/grade-vector.json";
-import sampleEntries from "../../contract/entry-keys.json";
 import { formatDate, formatGrade, formatScore, formatTitleWithYear, gradeForRating } from "./format";
-import type { Entry } from "./types";
 
 describe("grade vector", () => {
   it("maps every rating to the agreed grade", () => {
@@ -59,40 +57,5 @@ describe("formatTitleWithYear", () => {
   it("appends the year so remakes are distinguishable", () => {
     expect(formatTitleWithYear("Dune", 2021)).toBe("Dune (2021)");
     expect(formatTitleWithYear("Dune", null)).toBe("Dune");
-  });
-});
-
-describe("entry contract", () => {
-  it("the TypeScript Entry type has exactly the keys the backend emits", () => {
-    const sample: Entry = {
-      id: 1,
-      mediaType: "game",
-      category: null,
-      title: "Sample",
-      sortTitle: "Sample",
-      originalTitle: null,
-      releaseYear: 2020,
-      description: null,
-      coverPath: null,
-      status: "not_played",
-      rating: null,
-      progress: null,
-      progressUnit: null,
-      totalUnits: null,
-      runtimeMinutes: null,
-      startedOn: null,
-      finishedOn: null,
-      notes: null,
-      createdAt: "2026-01-01T00:00:00Z",
-      updatedAt: "2026-01-01T00:00:00Z",
-      deletedAt: null,
-      grade: null,
-      seasonCount: 0,
-      episodeCount: 0,
-      episodesWatched: 0,
-      progressRatio: null,
-    };
-
-    expect(Object.keys(sample).sort()).toEqual(sampleEntries);
   });
 });

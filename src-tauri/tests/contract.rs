@@ -6,7 +6,65 @@
 //! until `contract/entry-keys.json` and the TypeScript type are updated too.
 
 use everytracker_lib::db::models::{Entry, MediaType, ShowCategory};
+use everytracker_lib::db::shows::{Episode, Season};
 use everytracker_lib::error::Error;
+
+fn sample_season() -> Season {
+    Season {
+        id: 1,
+        entry_id: 1,
+        number: 1,
+        title: Some("Season 1".into()),
+        status: "not_watched".into(),
+        episode_count: 9,
+        watched_count: 0,
+    }
+}
+
+fn sample_episode() -> Episode {
+    Episode {
+        id: 1,
+        season_id: 1,
+        number: 1,
+        title: Some("Good News About Hell".into()),
+        air_date: Some("2022-02-18".into()),
+        watched: false,
+    }
+}
+
+fn keys_of<T: serde::Serialize>(value: &T) -> Vec<String> {
+    let json = serde_json::to_value(value).unwrap();
+    let mut keys: Vec<String> = json
+        .as_object()
+        .expect("an object")
+        .keys()
+        .cloned()
+        .collect();
+    keys.sort();
+    keys
+}
+
+#[test]
+fn season_keys_match_the_frontend_contract() {
+    let expected: Vec<String> =
+        serde_json::from_str(include_str!("../../contract/season-keys.json")).unwrap();
+    assert_eq!(
+        keys_of(&sample_season()),
+        expected,
+        "keep contract/season-keys.json and src/lib/types.ts in sync with db/shows.rs"
+    );
+}
+
+#[test]
+fn episode_keys_match_the_frontend_contract() {
+    let expected: Vec<String> =
+        serde_json::from_str(include_str!("../../contract/episode-keys.json")).unwrap();
+    assert_eq!(
+        keys_of(&sample_episode()),
+        expected,
+        "keep contract/episode-keys.json and src/lib/types.ts in sync with db/shows.rs"
+    );
+}
 
 fn sample_entry() -> Entry {
     Entry {
