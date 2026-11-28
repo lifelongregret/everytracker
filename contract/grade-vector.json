@@ -1,0 +1,13 @@
+[
+  { "rating": 10, "grade": "S" },
+  { "rating": 9, "grade": "A" },
+  { "rating": 8, "grade": "B" },
+  { "rating": 7, "grade": "B" },
+  { "rating": 6, "grade": "C" },
+  { "rating": 5, "grade": "C" },
+  { "rating": 4, "grade": "C" },
+  { "rating": 3, "grade": "F" },
+  { "rating": 2, "grade": "F" },
+  { "rating": 1, "grade": "F" },
+  { "rating": null, "grade": null }
+]

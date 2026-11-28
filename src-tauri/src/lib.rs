@@ -1,0 +1,76 @@
+//! EveryTracker: a local-first media tracker for games, books, movies and shows.
+//!
+//! Layer boundaries, enforced by convention and reviewed on every change:
+//!   * `db/`       pure Rust + SQLite, no Tauri imports, fully unit tested
+//!   * `commands`  the only Tauri-aware layer; validates nothing, decides nothing
+//!   * `paths`     the only place that builds filesystem paths
+//!   * `error`     the only error type crossing IPC
+
+pub mod commands;
+pub mod db;
+pub mod error;
+pub mod paths;
+pub mod timeutil;
+
+use tauri::Manager;
+use tracing_subscriber::EnvFilter;
+
+use crate::commands::AppState;
+use crate::paths::AppPaths;
+
+/// Tracing goes to stderr and honours `RUST_LOG`. File logging arrives with the
+/// diagnostics work in a later release.
+fn init_logging() {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("everytracker_lib=info,warn"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .try_init();
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    init_logging();
+
+    let builder = tauri::Builder::default()
+        // Registered first: a second launch focuses the existing window instead
+        // of opening a second process against the same database file.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            let paths = AppPaths::new(data_dir);
+            paths.ensure_dirs()?;
+
+            let connection = db::open(&paths.db_file())?;
+            tracing::info!(
+                db = %paths.db_file().display(),
+                schema = db::migrations::supported_version(),
+                "database ready"
+            );
+
+            app.manage(AppState::new(connection, paths));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_status,
+            commands::list_entries,
+            commands::get_entry,
+            commands::create_entry,
+            commands::update_entry,
+            commands::delete_entry,
+            commands::restore_entry,
+            commands::entry_counts,
+        ]);
+
+    if let Err(error) = builder.run(tauri::generate_context!()) {
+        eprintln!("EveryTracker failed to start: {error}");
+        std::process::exit(1);
+    }
+}

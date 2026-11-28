@@ -1,0 +1,84 @@
+# EveryTracker
+
+A local-first desktop app for tracking the **games, books, movies and shows** you own, how far
+you got, and how good they were.
+
+No account, no sync, no telemetry. Your library is a single SQLite file on your own disk.
+
+> **Status: v0.0.x — early development.** The shell, the database schema and the IPC layer are in
+> place. The library UI, tier list and metadata lookup arrive in later milestones. See
+> [CHANGELOG.md](CHANGELOG.md).
+
+## What it will do
+
+| Area | Behaviour |
+|---|---|
+| Media types | `game`, `book`, `movie`, `show` (anime and TV are both shows, told apart by a category) |
+| Statuses | Per type. Games: not played / played / finished / dropped. Books: not read / read / finished / dropped. Movies and seasons: not watched / watched / dropped |
+| Shows | Seasons with a status, plus a per-episode checklist |
+| Ratings | Integer 1–10. 1–9 render as `8/10`, 10 renders as `★` |
+| Grades | Derived, never stored: **S** = 10, **A** = 9, **B** = 8–7, **C** = 6–4, **F** = 3–1 |
+| Views | Library (grid and list), Tier List (by grade or by score), Credits |
+| Export | Versioned JSON and a self-contained `.backlog` archive including covers |
+| Metadata | Steam, Open Library, AniList, iTunes, TMDB — all optional |
+
+There is deliberately **no activity log, timeline or heatmap**. State lives on the entry itself:
+status, rating, progress and optional start/finish dates.
+
+## Building
+
+Requirements:
+
+- Rust (stable) and Node.js 20+ with pnpm
+- Linux only: `webkit2gtk-4.1`, plus the usual Tauri build dependencies
+  - Arch: `sudo pacman -S webkit2gtk-4.1 base-devel`
+  - Debian/Ubuntu: `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+- macOS: Xcode command line tools
+- Windows: MSVC build tools and the Rust MSVC toolchain
+
+```bash
+pnpm install
+pnpm tauri dev      # run the app
+pnpm tauri build    # build a bundle for the current OS
+```
+
+Checks:
+
+```bash
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+## Where the data lives
+
+| OS | Location |
+|---|---|
+| Linux | `~/.local/share/io.github.lifelongregret.everytracker/` |
+| macOS | `~/Library/Application Support/io.github.lifelongregret.everytracker/` |
+| Windows | `%APPDATA%\io.github.lifelongregret.everytracker\` |
+
+Inside: `everytracker.db`, `covers/`, `backups/`, `logs/`.
+
+## Architecture
+
+```
+src/                  React 19 + TypeScript UI, one `invoke` wrapper in src/lib/ipc.ts
+src-tauri/migrations/ append-only SQL migration chain
+src-tauri/src/db/     pure Rust + SQLite: no Tauri imports, fully unit tested
+src-tauri/src/commands.rs   thin IPC layer
+src-tauri/src/paths.rs      the only place that builds filesystem paths
+src-tauri/src/error.rs      the only error type crossing IPC
+contract/             JSON fixtures that pin the Rust <-> TypeScript contract
+```
+
+All provider fetching will happen in Rust, never in the webview: it keeps API keys out of the
+JavaScript bundle and sidesteps CORS.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+Third-party data providers are credited inside the app's Credits tab. The app itself ships with no
+API keys; if you add one it is stored in your operating system's keyring.

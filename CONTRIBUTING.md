@@ -1,0 +1,69 @@
+# Contributing
+
+Thanks for looking. This is a small, opinionated project; the notes below are what keep it
+maintainable.
+
+## Getting set up
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+Linux needs `webkit2gtk-4.1`. See the README for per-distro package names.
+
+## Before opening a pull request
+
+```bash
+cargo fmt --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+CI runs exactly these, plus a release build on Linux, macOS and Windows.
+
+## Architecture rules
+
+These are not stylistic preferences; breaking them has caused real bugs.
+
+1. **`db/`, `export/` and `metadata/` contain no Tauri imports.** They are plain Rust and are
+   tested without the framework.
+2. **Commands are thin.** No business rules, no validation logic; they take the lock, call the
+   repository, and map errors.
+3. **The frontend never builds SQL and never calls `fetch`.** Every backend call goes through
+   `src/lib/ipc.ts`.
+4. **Paths come from `paths.rs`.** Never construct a path with string concatenation, and never
+   store an absolute path in the database.
+5. **Dates:** local calendar dates (`YYYY-MM-DD`) describe the world; UTC timestamps describe a
+   row. Do not mix them.
+6. **No `unwrap` or `expect` outside tests.** Clippy enforces this.
+7. **Grades are derived in SQL, never stored.** If you need the mapping elsewhere, use the shared
+   vector in `contract/grade-vector.json`.
+8. **Migrations are append-only.** Once a migration has shipped, add a new one.
+
+## Database changes
+
+Add `migrations/000N_name.sql`, register it in `src-tauri/src/db/migrations.rs`, bump
+`LATEST_SCHEMA_VERSION`, and add a test. Never edit a migration that has been released — anyone's
+existing library would break.
+
+## Tests
+
+- Repository and migration behaviour: `src-tauri/tests/repository.rs`, `:memory:` only.
+- IPC contract: `src-tauri/tests/contract.rs` and `src/lib/format.test.ts`.
+- No test may touch the network. Provider adapters are tested against recorded fixtures.
+
+## Commits
+
+Conventional commits, imperative mood, one logical change each:
+
+```
+feat(library): add grade filter
+fix(db): keep unrated entries last when sorting by rating
+docs: explain the date conventions
+```
+
+## Licensing
+
+By contributing you agree that your contribution is licensed under GPL-3.0-or-later.
