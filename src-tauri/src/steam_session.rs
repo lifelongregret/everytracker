@@ -93,6 +93,10 @@ fn get_text(url: &str, cookie: &str) -> Result<String> {
             .get(&url)
             .header("Cookie", cookie)
             .header("Accept", "application/json, text/xml;q=0.9, */*;q=0.8")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            // The store's own front end marks these as XHR; matching it avoids
+            // whatever the "not a browser" path does.
+            .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", "https://store.steampowered.com/")
             .send()
             .map_err(|error| Error::Internal(format!("could not reach Steam: {error}")))?;

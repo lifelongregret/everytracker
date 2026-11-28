@@ -8,6 +8,24 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-11-29
+
+### Fixed
+
+- **Sign-in no longer accepts a cookie Steam will not honour.** The window is polled until a library
+  request actually succeeds with the session, so a stale or half-finished login cannot be stored as
+  if it worked. Cookies from both steam domains are captured (the store's login cookie plus the
+  community copy the XML export needs), and the requests now carry the headers the store's own
+  front end sends.
+
+### Notes
+
+- If Steam still refuses, the remaining suspect is the network path: the webview follows the
+  desktop's proxy settings, while the app's own requests do not. A proxy setting in the app would
+  close that gap — say the word and I will add one.
+
+## [1.7.3] - 2026-11-29
+
 ## [1.7.3] - 2026-11-29
 
 ### Fixed

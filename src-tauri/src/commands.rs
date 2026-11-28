@@ -815,38 +815,53 @@ pub async fn steam_web_sign_in(
     .map_err(|error| Error::Internal(format!("could not open the sign-in window: {error}")))?;
 
     let handle = window.clone();
-    let cookie = tauri::async_runtime::spawn_blocking(move || {
+    let captured = tauri::async_runtime::spawn_blocking(move || {
         let deadline = std::time::Instant::now() + steam_session::SIGN_IN_TIMEOUT;
+        let mut seen_cookie = false;
 
         while std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(1200));
+            std::thread::sleep(std::time::Duration::from_millis(1500));
 
-            let Ok(url) = "https://store.steampowered.com".parse() else {
-                break;
-            };
-            let Ok(cookies) = handle.cookies_for_url(url) else {
-                continue;
-            };
-
-            let jar: Vec<(String, String, String)> = cookies
-                .into_iter()
-                .map(|cookie| {
-                    (
-                        cookie.name().to_string(),
-                        cookie.value().to_string(),
-                        cookie.domain().unwrap_or_default().to_string(),
-                    )
-                })
-                .collect();
+            // Both scopes: the store sets the login cookie, the community site
+            // needs its own copy for the XML export.
+            let mut jar: Vec<(String, String, String)> = Vec::new();
+            for target in [
+                "https://store.steampowered.com",
+                "https://steamcommunity.com",
+            ] {
+                let Ok(url) = target.parse() else {
+                    continue;
+                };
+                if let Ok(cookies) = handle.cookies_for_url(url) {
+                    jar.extend(cookies.into_iter().map(|cookie| {
+                        (
+                            cookie.name().to_string(),
+                            cookie.value().to_string(),
+                            cookie.domain().unwrap_or_default().to_string(),
+                        )
+                    }));
+                }
+            }
 
             if let Some(header) = steam_session::session_header(&jar) {
-                return Some(header);
+                seen_cookie = true;
+
+                // Presence is not proof: a stale cookie looks exactly like a
+                // fresh one. Steam has to answer a library request with it.
+                if steam_session::verify_session(&header).is_ok() {
+                    return Some(header);
+                }
             }
 
             // Closing the window is how a user cancels.
             if handle.cookies().is_err() {
                 break;
             }
+        }
+
+        if seen_cookie {
+            // Signed in, but Steam would not answer with that cookie.
+            return Some(String::new());
         }
 
         None
@@ -856,18 +871,18 @@ pub async fn steam_web_sign_in(
 
     let _ = window.close();
 
-    let Some(cookie) = cookie else {
+    let Some(cookie) = captured else {
         return Err(Error::Validation(
             "Steam sign-in did not complete. Try again and finish the login page.".into(),
         ));
     };
 
-    // Prove the session before promising anything: a cookie Steam will not accept
-    // would otherwise fail later, at import time, looking like a different bug.
-    if let Err(error) = steam_session::verify_session(&cookie) {
-        return Err(Error::Validation(format!(
-            "Steam signed you in but refused the library request ({error}). Try signing in again."
-        )));
+    if cookie.is_empty() {
+        return Err(Error::Validation(
+            "Steam signed you in but would not answer a library request with that session. Open the \
+             sign-in window again, make sure the Steam store loads while signed in, then retry."
+                .into(),
+        ));
     }
 
     steam_session::save_session(&cookie)?;
