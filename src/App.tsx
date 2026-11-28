@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog } from "./components/ui";
 import { describeError } from "./lib/errors";
-import { formatTitleWithYear } from "./lib/format";
 import { api } from "./lib/ipc";
 import { EntryEditor } from "./features/entry/EntryEditor";
 import { LibraryView } from "./features/library/LibraryView";
 import { TierListView } from "./features/tierlist/TierListView";
 import { CreditsView } from "./features/credits/CreditsView";
-import type { AppStatus, Entry } from "./lib/types";
+import { SettingsDialog } from "./features/settings/SettingsDialog";
+import type { AppStatus } from "./lib/types";
 
 type Tab = "tierlist" | "library" | "credits";
 
@@ -137,11 +136,9 @@ export default function App() {
         <SettingsDialog
           status={status}
           onClose={() => setSettings(false)}
-          onCopied={() => notify("Database path copied")}
-          onRestored={() => {
-            onSaved();
-            notify("Entry restored");
-          }}
+          onChanged={onSaved}
+          onNotice={(message) => notify(message)}
+          onError={reportError}
         />
       )}
 
@@ -161,107 +158,5 @@ export default function App() {
         ))}
       </div>
     </div>
-  );
-}
-
-function SettingsDialog({
-  status,
-  onClose,
-  onCopied,
-  onRestored,
-}: {
-  status: AppStatus | null;
-  onClose: () => void;
-  onCopied: () => void;
-  onRestored: () => void;
-}) {
-  const [trash, setTrash] = useState<Entry[]>([]);
-
-  const loadTrash = useCallback(async () => {
-    try {
-      const all = await api.listEntries({ includeDeleted: true, sort: "title" });
-      setTrash(all.filter((entry) => entry.deletedAt !== null));
-    } catch {
-      setTrash([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadTrash();
-  }, [loadTrash]);
-
-  return (
-    <Dialog
-      title="Settings"
-      subtitle="Data and diagnostics. Import, export, backups and the trash arrive in v0.3.0."
-      onClose={onClose}
-      footer={<Button onClick={onClose}>Close</Button>}
-    >
-      <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-6 gap-y-3 text-sm">
-        <dt className="text-ink-500">Database</dt>
-        <dd className="break-all font-mono text-xs leading-5 text-ink-300">
-          {status?.dbPath ?? "—"}
-        </dd>
-
-        <dt className="text-ink-500">Schema</dt>
-        <dd className="text-ink-300">
-          v{status?.schemaVersion ?? "—"} <span className="text-ink-500">(supported v{status?.supportedSchemaVersion ?? "—"})</span>
-        </dd>
-
-        <dt className="text-ink-500">Entries</dt>
-        <dd className="text-ink-300">{status?.entryCount ?? "—"}</dd>
-
-        <dt className="text-ink-500">Integrity</dt>
-        <dd className={status?.integrity === "ok" ? "text-emerald-300" : "text-amber-300"}>
-          {status?.integrity ?? "—"}
-        </dd>
-
-        <dt className="text-ink-500">Version</dt>
-        <dd className="text-ink-300">{status?.appVersion ?? "—"}</dd>
-      </dl>
-
-      <div className="mt-5">
-        <Button
-          onClick={() => {
-            if (!status) return;
-            void navigator.clipboard.writeText(status.dbPath).then(onCopied);
-          }}
-        >
-          Copy database path
-        </Button>
-      </div>
-
-      <section className="mt-6">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">
-          Trash {trash.length > 0 && <span className="text-ink-300">({trash.length})</span>}
-        </h3>
-        {trash.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-500">Nothing deleted.</p>
-        ) : (
-          <ul className="mt-2 divide-y divide-surface-800">
-            {trash.map((entry) => (
-              <li key={entry.id} className="flex items-center gap-3 py-2 text-sm">
-                <span className="min-w-0 flex-1 truncate text-ink-300">
-                  {formatTitleWithYear(entry.title, entry.releaseYear)}
-                </span>
-                <Button
-                  onClick={async () => {
-                    await api.restoreEntry(entry.id);
-                    await loadTrash();
-                    onRestored();
-                  }}
-                >
-                  Restore
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <p className="mt-5 text-xs text-ink-500">
-        The database is a plain SQLite file. Copy it while the app is closed to keep a manual backup.
-      </p>
-    </Dialog>
   );
 }

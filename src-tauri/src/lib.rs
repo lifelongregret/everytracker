@@ -6,10 +6,13 @@
 //!   * `paths`     the only place that builds filesystem paths
 //!   * `error`     the only error type crossing IPC
 
+pub mod backup;
 pub mod commands;
 pub mod covers;
 pub mod db;
 pub mod error;
+pub mod export;
+pub mod import;
 pub mod paths;
 pub mod timeutil;
 
@@ -57,6 +60,13 @@ pub fn run() {
                 "database ready"
             );
 
+            // A snapshot on every start, ten kept. A failure is logged, never fatal.
+            match backup::create(&connection, &paths) {
+                Ok(Some(file)) => tracing::info!(backup = %file.display(), "backup written"),
+                Ok(None) => {}
+                Err(error) => tracing::warn!(%error, "could not write a startup backup"),
+            }
+
             app.manage(AppState::new(connection, paths));
             Ok(())
         })
@@ -92,6 +102,11 @@ pub fn run() {
             commands::clear_cover,
             commands::cover_data_urls,
             commands::export_tier_list,
+            commands::export_library,
+            commands::import_library,
+            commands::create_backup,
+            commands::list_backups,
+            commands::empty_trash,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

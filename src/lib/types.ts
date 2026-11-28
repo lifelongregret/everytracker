@@ -182,6 +182,22 @@ export interface AppStatus {
   integrity: string;
 }
 
+/** What an import did, so the UI can report it honestly. */
+export interface ImportReport {
+  source: string;
+  added: number;
+  skipped: number;
+  failed: number;
+  covers: number;
+  errors: string[];
+}
+
+export interface BackupInfo {
+  fileName: string;
+  path: string;
+  size: number;
+}
+
 /** Error shape serialized by the Rust `Error` enum. */
 export interface AppError {
   code: string;

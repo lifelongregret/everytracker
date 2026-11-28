@@ -8,6 +8,38 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+Your library can now leave the machine and come back.
+
+### Added
+
+- **Export** from Settings: a readable JSON file, or a `.backlog` archive that also carries the
+  covers, so a restore on another machine does not end up with blank cards. Both are written
+  through a native save dialog; the file is created in Rust, so no arbitrary path crosses IPC.
+- **Import** with the same envelope, which is what makes the format a contract rather than a dump:
+  - duplicates are recognised by provider id first, then by media type + title + year, so importing
+    your own export twice changes nothing;
+  - importing **merges** and never overwrites an existing entry, because restoring a backup by
+    accident must not quietly revert edits made since;
+  - a report lists how many entries were added, skipped or failed, with the first errors inline;
+  - covers inside an archive are written into the local covers directory, which is
+    content-addressed, so identical pictures are stored once;
+  - a file from a newer schema is refused with a clear message instead of being half-applied.
+- **Rolling backups**: a snapshot is taken on every start through `VACUUM INTO`, and the newest ten
+  are kept. There is also a manual "Back up now".
+- **Trash screen** in Settings: restore, delete permanently, or empty the trash. Emptying also
+  removes cover files that nothing references any more.
+- A round-trip test asserts the strongest property the format has: export → import → export
+  produces byte-identical data, including tags, credits, provider links, seasons, episodes, trashed
+  entries and covers.
+
+### Changed
+
+- 83 Rust tests and 46 frontend tests.
+
+## [0.2.0] - 2026-11-28
+
 ## [0.2.0] - 2026-11-28
 
 The tier board, and a way to share it.

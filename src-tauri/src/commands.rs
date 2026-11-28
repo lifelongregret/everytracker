@@ -10,6 +10,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use tauri::State;
 
+use crate::backup::{self, BackupInfo};
 use crate::db;
 use crate::db::credits::{Credit, NewCredit};
 use crate::db::entries::EntryCounts;
@@ -18,6 +19,8 @@ use crate::db::models::{Entry, EntryFilter, EntryPatch, NewEntry};
 use crate::db::shows::{Episode, Season};
 use crate::db::tags::{Tag, TagCount};
 use crate::error::{Error, Result};
+use crate::export;
+use crate::import::{self, ImportReport};
 use crate::paths::AppPaths;
 
 pub struct AppState {
@@ -164,6 +167,108 @@ pub fn export_tier_list(
 
     std::fs::write(&path, bytes)?;
     Ok(Some(path.display().to_string()))
+}
+
+/// Writes the whole library to a file the user picks.
+///
+/// `format` is `"json"` for a readable file or `"archive"` for a `.backlog` zip
+/// that carries the covers too. The dialog lives here so no path crosses IPC.
+#[tauri::command]
+pub fn export_library(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    format: String,
+) -> Result<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let archive = format == "archive";
+    let extension = if archive { "backlog" } else { "json" };
+    let suggested = format!("everytracker-{}.{extension}", stamp_for_name());
+
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .set_file_name(&suggested)
+        .add_filter("EveryTracker library", &["backlog", "json"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+
+    let path = chosen
+        .into_path()
+        .map_err(|error| Error::Validation(format!("that destination is not usable: {error}")))?;
+
+    let app_version = app.package_info().version.to_string();
+
+    state.with_connection(|connection| {
+        let manifest = export::collect(connection, &app_version)?;
+        if archive {
+            export::write_archive(&path, &manifest, &state.paths)?;
+        } else {
+            export::write_json(&path, &manifest)?;
+        }
+        Ok(())
+    })?;
+
+    Ok(Some(path.display().to_string()))
+}
+
+/// Imports a library file the user picks. Merges: nothing existing is replaced.
+#[tauri::command]
+pub fn import_library(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<ImportReport>> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .add_filter("EveryTracker library", &["backlog", "json"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+
+    let path = chosen
+        .into_path()
+        .map_err(|error| Error::Validation(format!("that file is not usable: {error}")))?;
+
+    let report =
+        state.with_connection(|connection| import::import_path(connection, &state.paths, &path))?;
+
+    Ok(Some(report))
+}
+
+#[tauri::command]
+pub fn create_backup(state: State<'_, AppState>) -> Result<Option<String>> {
+    state.with_connection(|connection| {
+        Ok(backup::create(connection, &state.paths)?.map(|path| path.display().to_string()))
+    })
+}
+
+#[tauri::command]
+pub fn list_backups(state: State<'_, AppState>) -> Result<Vec<BackupInfo>> {
+    backup::list(&state.paths)
+}
+
+/// Empties the trash for good, then removes cover files nothing references.
+#[tauri::command]
+pub fn empty_trash(state: State<'_, AppState>) -> Result<usize> {
+    state.with_connection(|connection| {
+        let removed = db::entries::empty_trash(connection)?;
+        let _ = crate::covers::remove_orphans(connection, &state.paths);
+        Ok(removed)
+    })
+}
+
+fn stamp_for_name() -> String {
+    use time::macros::format_description;
+    let format = format_description!("[year][month][day]-[hour][minute]");
+    time::OffsetDateTime::now_utc()
+        .format(&format)
+        .unwrap_or_else(|_| String::from("library"))
 }
 
 #[tauri::command]

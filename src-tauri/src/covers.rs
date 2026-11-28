@@ -126,6 +126,35 @@ pub fn normalise(bytes: &[u8]) -> Result<Vec<u8>> {
     Ok(output)
 }
 
+/// Deletes cover files no entry points at any more. Returns how many went.
+pub fn remove_orphans(conn: &Connection, paths: &AppPaths) -> Result<usize> {
+    let dir = paths.covers_dir();
+    if !dir.is_dir() {
+        return Ok(0);
+    }
+
+    let mut removed = 0;
+    for entry in std::fs::read_dir(&dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let references: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM entries WHERE cover_path = ?1",
+            [name],
+            |row| row.get(0),
+        )?;
+        if references == 0 && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
 pub fn hex_digest(bytes: &[u8]) -> String {
     let mut hasher = Sha1::new();
     hasher.update(bytes);

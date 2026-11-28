@@ -28,6 +28,15 @@ const { apiMock } = vi.hoisted(() => {
       entryExternalIds: command(),
       linkExternalId: command(),
       unlinkExternalId: command(),
+      coverDataUrls: command(),
+      exportTierList: command(),
+      setCover: command(),
+      clearCover: command(),
+      exportLibrary: command(),
+      importLibrary: command(),
+      createBackup: command(),
+      listBackups: command(),
+      emptyTrash: command(),
       entrySeasons: command(),
       addSeason: command(),
       addEpisodes: command(),
@@ -109,15 +118,45 @@ describe("app shell", () => {
     expect(screen.getAllByText(/no metadata providers are enabled/i).length).toBeGreaterThan(0);
   });
 
-  it("reports the database details in settings", async () => {
+  it("reports the database details and the data controls in settings", async () => {
     apiMock.appStatus.mockResolvedValue(appStatus);
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([
+      { fileName: "everytracker-20261128-120000.db", path: "/tmp/a.db", size: 4096 },
+    ]);
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
 
     expect(await screen.findByText(appStatus.dbPath)).toBeInTheDocument();
     expect(screen.getByText("ok")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /export archive/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^import/i })).toBeInTheDocument();
+    expect(await screen.findByText(/1 kept/)).toBeInTheDocument();
+  });
+
+  it("reports what an import did", async () => {
+    apiMock.appStatus.mockResolvedValue(appStatus);
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([]);
+    apiMock.importLibrary.mockResolvedValue({
+      source: "library.backlog",
+      added: 4,
+      skipped: 2,
+      failed: 1,
+      covers: 3,
+      errors: ["Broken (1999): invalid status"],
+    });
+
+    await renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^import/i }));
+
+    expect(
+      await screen.findByText(/library.backlog: 4 added · 2 skipped · 1 failed · 3 covers/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Broken (1999): invalid status")).toBeInTheDocument();
   });
 });

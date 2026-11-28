@@ -405,6 +405,12 @@ pub fn restore(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Removes every entry already in the trash. Returns how many went.
+pub fn empty_trash(conn: &Connection) -> Result<usize> {
+    let removed = conn.execute("DELETE FROM entries WHERE deleted_at IS NOT NULL", [])?;
+    Ok(removed)
+}
+
 /// Permanent removal, used by "empty trash".
 pub fn hard_delete(conn: &Connection, id: i64) -> Result<()> {
     let changed = conn.execute("DELETE FROM entries WHERE id = ?1", params![id])?;

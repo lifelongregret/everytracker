@@ -1,12 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppStatus,
+  BackupInfo,
   Credit,
   Entry,
   EntryCounts,
   EntryFilter,
   EntryPatch,
   Episode,
+  ImportReport,
   ExternalId,
   NewCredit,
   NewEntry,
@@ -53,6 +55,18 @@ export const api = {
   /** Opens a save dialog in Rust and writes the PNG; null when cancelled. */
   exportTierList: (pngBase64: string, suggestedName: string) =>
     invoke<string | null>("export_tier_list", { pngBase64, suggestedName }),
+
+  // Library data
+  exportLibrary: (format: "json" | "archive") =>
+    invoke<string | null>("export_library", { format }),
+
+  importLibrary: () => invoke<ImportReport | null>("import_library"),
+
+  createBackup: () => invoke<string | null>("create_backup"),
+
+  listBackups: () => invoke<BackupInfo[]>("list_backups"),
+
+  emptyTrash: () => invoke<number>("empty_trash"),
 
   // Tags
   listTags: () => invoke<TagCount[]>("list_tags"),
