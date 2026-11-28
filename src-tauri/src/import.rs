@@ -114,7 +114,11 @@ fn store_cover(paths: &AppPaths, name: &str, bytes: &[u8]) -> Result<()> {
 }
 
 /// Returns `Ok(None)` when the entry already exists.
-fn import_entry(conn: &Connection, paths: &AppPaths, entry: &ManifestEntry) -> Result<Option<i64>> {
+pub(crate) fn import_entry(
+    conn: &Connection,
+    paths: &AppPaths,
+    entry: &ManifestEntry,
+) -> Result<Option<i64>> {
     let media_type: MediaType = entry.media_type.parse()?;
     let category: Option<ShowCategory> = match &entry.category {
         Some(value) => Some(value.parse()?),
@@ -259,7 +263,11 @@ fn normalise_cover(entry: &ManifestEntry, paths: &AppPaths) -> Option<String> {
     }
 }
 
-fn is_duplicate(conn: &Connection, entry: &ManifestEntry, media_type: MediaType) -> Result<bool> {
+pub(crate) fn is_duplicate(
+    conn: &Connection,
+    entry: &ManifestEntry,
+    media_type: MediaType,
+) -> Result<bool> {
     for link in &entry.external_ids {
         let owner: Option<i64> = conn
             .query_row(

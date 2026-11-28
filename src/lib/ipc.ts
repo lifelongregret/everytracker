@@ -13,6 +13,9 @@ import type {
   ExternalId,
   FieldInput,
   FieldValue,
+  FileImportPreview,
+  FileImportReport,
+  ImporterInfo,
   MediaType,
   ProviderDetails,
   ProviderInfo,
@@ -74,6 +77,15 @@ export const api = {
   listBackups: () => invoke<BackupInfo[]>("list_backups"),
 
   emptyTrash: () => invoke<number>("empty_trash"),
+
+  // Importers for other services
+  importerList: () => invoke<ImporterInfo[]>("importer_list"),
+
+  importerPreview: (importer: string, path: string | null = null) =>
+    invoke<FileImportPreview | null>("importer_preview", { importer, path }),
+
+  importerCommit: (importer: string, path: string) =>
+    invoke<FileImportReport>("importer_commit", { importer, path }),
 
   // Metadata
   metadataProviders: () => invoke<ProviderInfo[]>("metadata_providers"),

@@ -8,6 +8,40 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
+Your library is no longer trapped in this app.
+
+### Added
+
+- **Importers for four services**, each tested against a real-shaped export:
+  - **Goodreads CSV** — exclusive shelf becomes status, `My Rating` (0–5) is doubled to 1–10,
+    bookshelves become tags (the shelf itself is not a tag), authors become credits, ISBN links the
+    book, `YYYY/MM/DD` dates are normalised, page count becomes the progress total.
+  - **Letterboxd CSV** — half stars double to 1–10 (3.5 → 7), watched date becomes the completion
+    date, tags and the Letterboxd URI are kept.
+  - **MyAnimeList XML** — numeric status codes (1 watching, 2 completed, 3 on hold, 4 dropped,
+    6 plan to watch), `my_score` already 1–10, and `0000-00-00` recognised as "unset". Export data
+    is per-show only, so it becomes one season with the watched episodes ticked.
+  - **AniList JSON**, gzipped or plain — 100-point scores are divided by ten, `CURRENT`/`COMPLETED`/
+    `DROPPED` map to our statuses, and progress ticks the right episodes.
+- **Preview before writing**: choose a service, pick the file, and see "412 rows · 380 new ·
+  32 already here" before committing. Nothing is written until you press Import.
+- Importing merges, so running the same file twice adds nothing the second time.
+
+### Notes
+
+- These services export in four different formats, and three of them are not CSV: MAL is XML and
+  AniList is JSON (often gzipped). Each importer is its own adapter rather than one "import" button
+  that guesses.
+- No service is scraped; every importer reads a file the user exported themselves.
+
+### Changed
+
+- 121 Rust tests and 50 frontend tests.
+
+## [0.5.0] - 2026-11-28
+
 ## [0.5.0] - 2026-11-28
 
 Entries can now be filled in from the web instead of typed by hand.

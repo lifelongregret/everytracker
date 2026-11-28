@@ -276,6 +276,34 @@ export interface ProviderDetails {
   seasons: SeasonDraft[];
 }
 
+/** File importers for other services. ----------------------------------------------------- */
+
+export interface ImporterInfo {
+  id: string;
+  label: string;
+  mediaType: MediaType;
+  extensions: string[];
+  note: string;
+}
+
+export interface FileImportPreview {
+  path: string;
+  source: string;
+  importer: string;
+  total: number;
+  duplicates: number;
+  ready: number;
+  warnings: string[];
+}
+
+export interface FileImportReport {
+  source: string;
+  added: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
 /** What an import did, so the UI can report it honestly. */
 export interface ImportReport {
   source: string;

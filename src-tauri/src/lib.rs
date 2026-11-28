@@ -13,6 +13,7 @@ pub mod db;
 pub mod error;
 pub mod export;
 pub mod import;
+pub mod importers;
 pub mod metadata;
 pub mod paths;
 pub mod timeutil;
@@ -122,6 +123,9 @@ pub fn run() {
             commands::set_provider_key,
             commands::clear_provider_key,
             commands::metadata_thumbnail,
+            commands::importer_list,
+            commands::importer_preview,
+            commands::importer_commit,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

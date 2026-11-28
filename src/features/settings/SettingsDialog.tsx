@@ -10,6 +10,8 @@ import type {
   Entry,
   FieldInput,
   FieldKind,
+  FileImportPreview,
+  ImporterInfo,
   ImportReport,
   ProviderInfo,
 } from "../../lib/types";
@@ -34,20 +36,23 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
   const [report, setReport] = useState<ImportReport | null>(null);
   const [fields, setFields] = useState<CustomField[]>([]);
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [importers, setImporters] = useState<ImporterInfo[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [all, saved, custom, metadata] = await Promise.all([
+      const [all, saved, custom, metadata, services] = await Promise.all([
         api.listEntries({ includeDeleted: true, sort: "title" }),
         api.listBackups(),
         api.listCustomFields(),
         api.metadataProviders(),
+        api.importerList(),
       ]);
       setTrash(all.filter((entry) => entry.deletedAt !== null));
       setBackups(saved);
       setFields(custom);
       setProviders(metadata);
+      setImporters(services);
     } catch (cause) {
       onError(describeError(cause));
     }
@@ -235,6 +240,13 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
           </ul>
         )}
       </section>
+
+      <ServiceImportSection
+        importers={importers}
+        onChanged={onChanged}
+        onNotice={onNotice}
+        onError={onError}
+      />
 
       <ProvidersSection providers={providers} onChanged={load} onError={onError} />
 
@@ -661,6 +673,133 @@ function ProvidersSection({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Importing from other services.
+ *
+ * Parsing happens first and writes nothing: the user sees how many rows are new
+ * and how many are already here before committing.
+ */
+function ServiceImportSection({
+  importers,
+  onChanged,
+  onNotice,
+  onError,
+}: {
+  importers: ImporterInfo[];
+  onChanged: () => void;
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [importerId, setImporterId] = useState(importers[0]?.id ?? "");
+  const [preview, setPreview] = useState<FileImportPreview | null>(null);
+  const [report, setReport] = useState<{ source: string; added: number; skipped: number; failed: number; errors: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!importerId && importers[0]) setImporterId(importers[0].id);
+  }, [importers, importerId]);
+
+  const selected = importers.find((importer) => importer.id === importerId);
+
+  async function choose() {
+    if (!importerId) return;
+    setBusy(true);
+    setReport(null);
+    try {
+      setPreview(await api.importerPreview(importerId));
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function commit() {
+    if (!preview) return;
+    setBusy(true);
+    try {
+      const result = await api.importerCommit(preview.importer, preview.path);
+      setReport(result);
+      setPreview(null);
+      onNotice(`${result.added} entries imported`);
+      onChanged();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-6">
+      <h3 className="text-xs uppercase tracking-wide text-ink-500">Import from another service</h3>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="flex min-w-56 flex-col gap-1 text-xs text-ink-500">
+          Service
+          <select
+            aria-label="Import service"
+            value={importerId}
+            onChange={(event) => {
+              setImporterId(event.target.value);
+              setPreview(null);
+              setReport(null);
+            }}
+            className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+          >
+            {importers.map((importer) => (
+              <option key={importer.id} value={importer.id}>
+                {importer.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button onClick={() => void choose()} disabled={busy || !importerId}>
+          Choose file…
+        </Button>
+      </div>
+
+      {selected && <p className="mt-1 text-xs text-ink-500">{selected.note}</p>}
+
+      {preview && (
+        <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
+          <p className="text-ink-100">
+            {preview.source}: {preview.total} rows · {preview.ready} new ·{" "}
+            {preview.duplicates} already here
+          </p>
+          {preview.warnings.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-amber-300">
+              {preview.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-2 flex gap-2">
+            <Button variant="primary" onClick={() => void commit()} disabled={busy || preview.ready === 0}>
+              {busy ? "Importing…" : `Import ${preview.ready} entries`}
+            </Button>
+            <Button onClick={() => setPreview(null)}>Cancel</Button>
+          </div>
+        </div>
+      )}
+
+      {report && (
+        <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
+          <p className="font-medium text-ink-100">
+            {report.source}: {report.added} added · {report.skipped} skipped · {report.failed} failed
+          </p>
+          {report.errors.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-red-300">
+              {report.errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }

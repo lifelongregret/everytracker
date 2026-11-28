@@ -22,6 +22,7 @@ use crate::db::tags::{Tag, TagCount};
 use crate::error::{Error, Result};
 use crate::export;
 use crate::import::{self, ImportReport};
+use crate::importers::{self, FileImportPreview, FileImportReport, ImporterInfo};
 use crate::metadata::{self, Http, ProviderDetails, ProviderInfo, SearchHit};
 use crate::paths::AppPaths;
 
@@ -574,6 +575,67 @@ pub fn set_provider_key(provider: String, key: String) -> Result<()> {
 pub fn clear_provider_key(provider: String) -> Result<()> {
     metadata::find(&provider)?;
     metadata::clear_key(&provider)
+}
+
+// ------------------------------------------------------- file importers
+
+#[tauri::command]
+pub fn importer_list() -> Result<Vec<ImporterInfo>> {
+    Ok(importers::describe())
+}
+
+/// Parses the file and reports what would happen, without writing.
+///
+/// When `path` is absent a native open dialog is shown; the chosen path comes
+/// back in the preview so the commit step does not ask twice.
+#[tauri::command]
+pub fn importer_preview(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    importer: String,
+    path: Option<String>,
+) -> Result<Option<FileImportPreview>> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let importer = importers::find(&importer)?;
+
+    let file = match path {
+        Some(path) => std::path::PathBuf::from(path),
+        None => {
+            let Some(chosen) = app
+                .dialog()
+                .file()
+                .add_filter("Export file", importer.extensions())
+                .blocking_pick_file()
+            else {
+                return Ok(None);
+            };
+            chosen
+                .into_path()
+                .map_err(|error| Error::Validation(format!("that file is not usable: {error}")))?
+        }
+    };
+
+    state
+        .with_connection(|connection| importers::preview(connection, importer, &file))
+        .map(Some)
+}
+
+#[tauri::command]
+pub fn importer_commit(
+    state: State<'_, AppState>,
+    importer: String,
+    path: String,
+) -> Result<FileImportReport> {
+    let importer = importers::find(&importer)?;
+    state.with_connection(|connection| {
+        importers::commit(
+            connection,
+            &state.paths,
+            importer,
+            std::path::Path::new(&path),
+        )
+    })
 }
 
 fn stamp_for_name() -> String {

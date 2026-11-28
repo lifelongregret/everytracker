@@ -50,6 +50,9 @@ const { apiMock } = vi.hoisted(() => {
       setProviderKey: command(),
       clearProviderKey: command(),
       metadataThumbnail: command(),
+      importerList: command(),
+      importerPreview: command(),
+      importerCommit: command(),
       emptyTrash: command(),
       entrySeasons: command(),
       addSeason: command(),
@@ -78,6 +81,7 @@ describe("app shell", () => {
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
 
     await renderApp();
 
@@ -94,6 +98,7 @@ describe("app shell", () => {
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: /add your first entry/i }));
@@ -127,6 +132,7 @@ describe("app shell", () => {
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Credits" }));
@@ -161,6 +167,7 @@ describe("app shell", () => {
     apiMock.listBackups.mockResolvedValue([]);
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
     apiMock.importLibrary.mockResolvedValue({
       source: "library.backlog",
       added: 4,

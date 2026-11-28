@@ -1,6 +1,6 @@
 [package]
 name = "everytracker"
-version = "0.5.0"
+version = "0.6.0"
 description = "A local-first personal media tracker for games, books, movies and shows"
 authors = ["lifelongregret"]
 edition = "2024"
@@ -36,6 +36,9 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "webpki-roots"] }
 keyring = "4"
 urlencoding = "2"
+csv = "1"
+quick-xml = "0.42"
+flate2 = "1"
 
 [dev-dependencies]
 serde_json = "1"
