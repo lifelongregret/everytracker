@@ -34,7 +34,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
     "@tauri-apps/cli": "^2.12.6",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-plugin-react-hooks": "^7",
     "globals": "^15",
     "jsdom": "^27",
