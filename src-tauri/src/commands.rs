@@ -205,24 +205,13 @@ pub async fn export_library(
 
 /// Imports a library file the user picks. Merges: nothing existing is replaced.
 #[tauri::command]
-pub fn import_library(
+pub async fn import_library(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Option<ImportReport>> {
-    use tauri_plugin_dialog::DialogExt;
-
-    let Some(chosen) = app
-        .dialog()
-        .file()
-        .add_filter("EveryTracker library", &["backlog", "json"])
-        .blocking_pick_file()
-    else {
+    let Some(path) = pick_open(app, "EveryTracker library", vec!["backlog", "json"]).await? else {
         return Ok(None);
     };
-
-    let path = chosen
-        .into_path()
-        .map_err(|error| Error::Validation(format!("that file is not usable: {error}")))?;
 
     let report =
         state.with_connection(|connection| import::import_path(connection, &state.paths, &path))?;
@@ -678,11 +667,21 @@ async fn pick_save(
     use tauri_plugin_dialog::DialogExt;
 
     let chosen = tauri::async_runtime::spawn_blocking(move || {
+        // The plugin's blocking helpers unwrap an internal rendezvous channel,
+        // so an unexpected close aborts the process. Waiting on our own channel
+        // with a timeout turns that into a plain "cancelled".
+        let (tx, rx) = std::sync::mpsc::channel();
+
         app.dialog()
             .file()
             .set_file_name(suggested)
             .add_filter(filter, &extensions)
-            .blocking_save_file()
+            .save_file(move |path| {
+                let _ = tx.send(path);
+            });
+
+        rx.recv_timeout(std::time::Duration::from_secs(300))
+            .unwrap_or_default()
     })
     .await
     .map_err(|error| Error::Internal(format!("the save dialog failed: {error}")))?;

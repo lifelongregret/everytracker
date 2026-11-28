@@ -8,6 +8,20 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-11-28
+
+### Fixed
+
+- **Import did nothing.** `import_library` was the one command still opening its dialog
+  synchronously on the main thread, where the dialog plugin deadlocks against the event loop — the
+  click simply hung. It now goes through the same off-thread picker as everything else. Exports
+  working while import did nothing was the clue: only that command had been missed.
+- **Steam sign-in is testable and fails faster.** The listener is now covered by a test that stands
+  in for the browser and drives the callback end to end, and the wait is 120 seconds instead of
+  five minutes, so a blocked loopback says so instead of appearing to hang.
+
+## [1.3.2] - 2026-11-28
+
 ## [1.3.2] - 2026-11-28
 
 ### Fixed

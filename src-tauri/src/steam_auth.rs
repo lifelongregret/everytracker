@@ -31,6 +31,15 @@ pub struct SteamIdentity {
 /// land somewhere else; Steam's answer is then verified server-to-server, since
 /// a browser redirect on its own proves nothing.
 pub async fn sign_in(open_browser: impl FnOnce(String) -> Result<()>) -> Result<SteamIdentity> {
+    sign_in_with(open_browser, verify_assertion).await
+}
+
+/// The flow with the verification step injected, so the listener can be tested
+/// without touching Steam.
+async fn sign_in_with(
+    open_browser: impl FnOnce(String) -> Result<()>,
+    verify: fn(&HashMap<String, String>) -> Result<SteamIdentity>,
+) -> Result<SteamIdentity> {
     let listener = TcpListener::bind(("127.0.0.1", 0))
         .map_err(|error| Error::Internal(format!("could not open a local port: {error}")))?;
     let port = listener
@@ -60,14 +69,14 @@ pub async fn sign_in(open_browser: impl FnOnce(String) -> Result<()>) -> Result<
         .await
         .map_err(|error| Error::Internal(format!("the sign-in stopped: {error}")))??;
 
-    verify_assertion(&params)
+    verify(&params)
 }
 
 fn wait_for_callback(listener: TcpListener) -> Result<HashMap<String, String>> {
     listener.set_nonblocking(false).ok();
 
     // A blocking accept with a deadline: the socket timeout covers the read.
-    let deadline = std::time::Instant::now() + Duration::from_secs(300);
+    let deadline = std::time::Instant::now() + Duration::from_secs(120);
 
     loop {
         if std::time::Instant::now() > deadline {
@@ -515,6 +524,45 @@ mod tests {
         assert!(is_tool("Steamworks Common Redistributables"));
         assert!(!is_tool("Hades"));
         assert!(!is_tool("Proton Bus Simulator"));
+    }
+
+    #[test]
+    fn the_listener_catches_the_browser_callback() {
+        // Standing in for the browser: read the port out of the login URL, then
+        // hit the callback exactly as Steam's redirect would.
+        let identity = tauri::async_runtime::block_on(sign_in_with(
+            |url| {
+                let decoded = urlencoding::decode(&url).unwrap().into_owned();
+                let port = decoded
+                    .split("127.0.0.1:")
+                    .nth(1)
+                    .and_then(|rest| rest.split('/').next())
+                    .unwrap()
+                    .to_string();
+
+                std::thread::spawn(move || {
+                    let mut stream =
+                        std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().unwrap()))
+                            .unwrap();
+                    use std::io::Write as _;
+                    let request = "GET /openid?openid.mode=id_res&openid.claimed_id=https%3A%2F%2Fsteamcommunity.com%2Fopenid%2Fid%2F76561198000000000 HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+                    stream.write_all(request.as_bytes()).unwrap();
+                });
+
+                Ok(())
+            },
+            |params| {
+                // The real verifier would ask Steam; the test only needs the
+                // parameters to have arrived intact.
+                let claimed = params.get("openid.claimed_id").unwrap();
+                Ok(SteamIdentity {
+                    steam_id: claimed.rsplit('/').next().unwrap().to_string(),
+                })
+            },
+        ))
+        .unwrap();
+
+        assert_eq!(identity.steam_id, "76561198000000000");
     }
 
     #[test]
