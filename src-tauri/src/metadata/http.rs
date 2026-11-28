@@ -36,11 +36,27 @@ pub fn blocking_client_with(follow_redirects: bool) -> Result<reqwest::blocking:
             reqwest::redirect::Policy::none()
         };
 
-        reqwest::blocking::Client::builder()
+        let mut builder = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(20))
             .connect_timeout(Duration::from_secs(10))
             .redirect(policy)
-            .user_agent("EveryTracker/1.7 (+https://github.com/lifelongregret/everytracker)")
+            .user_agent("EveryTracker/1.7 (+https://github.com/lifelongregret/everytracker)");
+
+        // Honour the usual proxy variables: on a machine behind a proxy the
+        // webview follows the desktop settings while these requests would not,
+        // and a session is refused when the two addresses disagree.
+        let proxy = ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
+            .iter()
+            .find_map(|name| std::env::var(name).ok())
+            .filter(|value| !value.trim().is_empty());
+
+        if let Some(proxy) = proxy
+            && let Ok(proxy) = reqwest::Proxy::all(proxy.trim())
+        {
+            builder = builder.proxy(proxy);
+        }
+
+        builder
             .build()
             .map_err(|error| Error::Internal(format!("could not start the HTTP client: {error}")))
     })

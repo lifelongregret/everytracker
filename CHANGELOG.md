@@ -8,6 +8,19 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.10] - 2026-11-29
+
+### Fixed
+
+- **Sign-in no longer waits five minutes in silence.** If Steam refuses the session four times in a
+  row — which is not a timing problem — the sign-in stops and reports why, with the underlying
+  reason in the message. The poll now logs at info/warn, so the default dev run shows it too.
+- **The app's own HTTP requests honour `HTTPS_PROXY` / `ALL_PROXY`.** The webview follows the
+  desktop's proxy settings while these requests did not, and a session can be refused when the login
+  and the library call appear to come from different addresses.
+
+## [1.7.9] - 2026-11-29
+
 ## [1.7.9] - 2026-11-29
 
 ### Fixed

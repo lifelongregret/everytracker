@@ -835,6 +835,8 @@ pub async fn steam_web_sign_in(
     let captured = tauri::async_runtime::spawn_blocking(move || {
         let deadline = std::time::Instant::now() + steam_session::SIGN_IN_TIMEOUT;
         let mut seen_cookie = false;
+        let mut refused: Option<Error> = None;
+        let mut refusals = 0;
 
         while std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(1500));
@@ -882,17 +884,28 @@ pub async fn steam_web_sign_in(
                 // Presence is not proof: a stale cookie looks exactly like a
                 // fresh one. Steam has to answer a library request with it.
                 match steam_session::verify_session(&header) {
-                    Ok(()) => return Some(header),
+                    Ok(()) => return Some(Ok(header)),
                     Err(error) => {
-                        tracing::debug!(
+                        tracing::warn!(
                             cookies = jar.len(),
                             %error,
                             "steam sign-in: session not accepted yet"
                         );
+
+                        refusals += 1;
+                        refused = Some(error);
+
+                        // Four tries is enough to know it is not a timing problem;
+                        // reporting now beats waiting five minutes in silence.
+                        if refusals >= 4 {
+                            return Some(Err(refused.unwrap_or_else(|| {
+                                Error::Validation("Steam refused the session.".into())
+                            })));
+                        }
                     }
                 }
             } else {
-                tracing::debug!(cookies = jar.len(), "steam sign-in: no login cookie yet");
+                tracing::info!(cookies = jar.len(), "steam sign-in: no login cookie yet");
             }
 
             if !alive.load(std::sync::atomic::Ordering::SeqCst) {
@@ -902,7 +915,9 @@ pub async fn steam_web_sign_in(
 
         if seen_cookie {
             // Signed in, but Steam would not answer with that cookie.
-            return Some(String::new());
+            return Some(Err(refused.unwrap_or_else(|| {
+                Error::Validation("Steam would not answer a library request.".into())
+            })));
         }
 
         None
@@ -912,19 +927,19 @@ pub async fn steam_web_sign_in(
 
     let _ = window.close();
 
-    let Some(cookie) = captured else {
-        return Err(Error::Validation(
-            "Steam sign-in did not complete. Try again and finish the login page.".into(),
-        ));
+    let cookie = match captured {
+        Some(Ok(cookie)) => cookie,
+        Some(Err(error)) => {
+            return Err(Error::Validation(format!(
+                "Steam signed you in, but the app's own request was refused: {error}"
+            )));
+        }
+        None => {
+            return Err(Error::Validation(
+                "Steam sign-in did not complete. Try again and finish the login page.".into(),
+            ));
+        }
     };
-
-    if cookie.is_empty() {
-        return Err(Error::Validation(
-            "Steam signed you in but would not answer a library request with that session. Open the \
-             sign-in window again, make sure the Steam store loads while signed in, then retry."
-                .into(),
-        ));
-    }
 
     steam_session::save_session(&cookie)?;
 
