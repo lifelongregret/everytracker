@@ -38,8 +38,7 @@ library is a single SQLite file on your own disk.
   what you want.
 - **Your data stays yours.** JSON or `.backlog` export (with covers), import that merges instead of
   overwriting, three rolling backups, and a trash you can restore from.
-- **Importers** for Goodreads, Letterboxd, MyAnimeList and AniList exports, plus a whole Steam
-  library from the installation on this machine.
+- **Importers** for Goodreads, Letterboxd, MyAnimeList and AniList exports.
 
 ## Install
 

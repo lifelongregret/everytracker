@@ -94,7 +94,7 @@ export function isDropped(entry: Entry): boolean {
   return entry.status === "dropped";
 }
 
-export interface Summary {
+interface Summary {
   total: number;
   finished: number;
   dropped: number;
@@ -135,7 +135,6 @@ export interface LibraryState {
   search: string;
   sort: EntrySort;
   descending: boolean;
-  customField: string | "none";
 }
 
 export const DEFAULT_LIBRARY_STATE: LibraryState = {
@@ -147,7 +146,6 @@ export const DEFAULT_LIBRARY_STATE: LibraryState = {
   search: "",
   sort: "title",
   descending: false,
-  customField: "none",
 };
 
 /** Translates the toolbar state into the backend filter. */
@@ -161,15 +159,6 @@ export function toFilter(state: LibraryState): EntryFilter {
     search: state.search.trim() === "" ? null : state.search.trim(),
     sort: state.sort,
     descending: state.descending,
-    customField: state.sort === "custom" && state.customField !== "none" ? state.customField : null,
   };
 }
 
-/** Column labels for the list view, and which of them sort. */
-export const LIST_COLUMNS = [
-  { key: "title", label: "Name", sortable: true },
-  { key: "mediaType", label: "Type", sortable: false },
-  { key: "created", label: "Added", sortable: true },
-  { key: "finished", label: "Completed", sortable: true },
-  { key: "rating", label: "Score", sortable: true },
-] as const;

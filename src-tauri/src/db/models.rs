@@ -119,8 +119,6 @@ pub enum EntrySort {
     Rating,
     Created,
     Finished,
-    /// Sort by a user-defined field; `EntryFilter::custom_field` names it.
-    Custom,
 }
 
 impl EntrySort {
@@ -130,7 +128,6 @@ impl EntrySort {
             EntrySort::Rating => "rating",
             EntrySort::Created => "created",
             EntrySort::Finished => "finished",
-            EntrySort::Custom => "custom",
         }
     }
 }

@@ -553,39 +553,3 @@ fn typed(field: &CustomField, raw: &str) -> Result<Typed> {
         }
     }
 }
-
-/// Reads every custom value in the library, keyed by entry and field key.
-pub fn all_values(conn: &Connection) -> Result<BTreeMap<i64, Vec<FieldValue>>> {
-    let mut statement = conn.prepare(
-        "SELECT v.entry_id, f.key, f.kind, v.value_text, v.value_num, v.value_date, v.value_bool
-         FROM entry_custom_values v
-         JOIN custom_fields f ON f.id = v.field_id
-         ORDER BY f.position, f.id",
-    )?;
-
-    let rows = statement.query_map([], |row| {
-        let entry_id: i64 = row.get(0)?;
-        let key: String = row.get(1)?;
-        let kind: String = row.get(2)?;
-        let text: Option<String> = row.get(3)?;
-        let number: Option<f64> = row.get(4)?;
-        let date: Option<String> = row.get(5)?;
-        let boolean: Option<i64> = row.get(6)?;
-
-        let value = match kind.as_str() {
-            "number" => number.map(|value| value.to_string()),
-            "date" => date,
-            "boolean" => boolean.map(|value| if value == 1 { "true" } else { "false" }.to_string()),
-            _ => text,
-        };
-
-        Ok((entry_id, FieldValue { key, value }))
-    })?;
-
-    let mut result: BTreeMap<i64, Vec<FieldValue>> = BTreeMap::new();
-    for row in rows {
-        let (entry_id, value) = row?;
-        result.entry(entry_id).or_default().push(value);
-    }
-    Ok(result)
-}

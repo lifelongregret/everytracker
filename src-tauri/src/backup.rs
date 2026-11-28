@@ -4,7 +4,7 @@
 //! through SQLite itself, so a backup taken while the app is running cannot be a
 //! torn page soup the way a raw file copy can.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -96,26 +96,4 @@ fn backups(paths: &AppPaths) -> Result<Vec<(String, PathBuf)>> {
         }
     }
     Ok(files)
-}
-
-/// Copies a specific backup over the live database. Not wired to the UI yet: it
-/// exists so the restore path is written and tested before anyone needs it.
-pub fn restore_file(paths: &AppPaths, backup: &Path) -> Result<PathBuf> {
-    let live = paths.db_file();
-
-    // Never overwrite the live database directly: keep the previous one aside.
-    let safety = paths
-        .backups_dir()
-        .join(format!("before-restore-{}.db", stamp()));
-    if live.is_file() {
-        std::fs::copy(&live, &safety)?;
-    }
-
-    std::fs::copy(backup, &live)?;
-    for suffix in ["-wal", "-shm"] {
-        let stale = PathBuf::from(format!("{}{suffix}", live.display()));
-        let _ = std::fs::remove_file(stale);
-    }
-
-    Ok(safety)
 }

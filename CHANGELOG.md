@@ -8,6 +8,34 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-11-29
+
+### Changed
+
+- **A 2,000-entry library now loads in ~5 ms instead of ~16 ms.** Reading a row looked every
+  column up by name, which costs a string comparison per column per row; the columns are now
+  selected explicitly and read by position. Measured, not guessed: a new `tests/performance.rs`
+  seeds 2,000 entries with seasons and episodes and prints the timings.
+- **Database tuning**: WAL with `synchronous = NORMAL`, a 32 MiB page cache, temporary tables in
+  memory, and `PRAGMA optimize` after migrations.
+- **New indexes** (migration 0002, append-only): `episodes(season_id, watched)` so a watched count is
+  index-only, plus composite `entries(deleted_at, …)` indexes for each sort the library offers, and
+  `seasons(entry_id, number)`.
+- **Cached statements** for the library query and the header counts, so a refresh after an edit is
+  not a recompile.
+
+### Removed
+
+- `db::settings` (only the Steam integration used it), the custom-field sort path end to end
+  (`EntrySort::Custom`, `EntryFilter::custom_field`, the frontend state), the unused
+  `LIST_COLUMNS`, `all_values`, `required_key`, `leading_number`, `restore_file`, an unreachable
+  `is_date`, and the `info` colour token.
+- The v_entries view keeps its correlated subqueries: a pre-aggregated join measured ~100× slower
+  for the detail view, because it pays for every episode in the database even when returning ten
+  rows.
+
+## [1.8.0] - 2026-11-29
+
 ## [1.8.0] - 2026-11-29
 
 ### Removed

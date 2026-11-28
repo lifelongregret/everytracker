@@ -36,55 +36,103 @@ fn invalid_column(column: &str) -> rusqlite::Error {
     )
 }
 
-fn parse_column<T: std::str::FromStr>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
+fn parse_column<T: std::str::FromStr>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {
     let raw: String = row.get(column)?;
-    raw.parse().map_err(|_| invalid_column(column))
+    raw.parse()
+        .map_err(|_| invalid_column(COLUMN_NAMES[column]))
 }
 
 fn parse_optional_column<T: std::str::FromStr>(
     row: &Row<'_>,
-    column: &str,
+    column: usize,
 ) -> rusqlite::Result<Option<T>> {
     let raw: Option<String> = row.get(column)?;
     match raw {
         None => Ok(None),
-        Some(value) => value.parse().map(Some).map_err(|_| invalid_column(column)),
+        Some(value) => value
+            .parse()
+            .map(Some)
+            .map_err(|_| invalid_column(COLUMN_NAMES[column])),
     }
 }
 
+/// Names of `ENTRY_COLUMNS`, in the same order, so an error can still name the
+/// column that would not parse.
+const COLUMN_NAMES: [&str; 26] = [
+    "id",
+    "media_type",
+    "category",
+    "title",
+    "sort_title",
+    "original_title",
+    "release_year",
+    "description",
+    "cover_path",
+    "status",
+    "rating",
+    "progress",
+    "progress_unit",
+    "total_units",
+    "runtime_minutes",
+    "started_on",
+    "finished_on",
+    "notes",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+    "grade",
+    "season_count",
+    "episode_count",
+    "episodes_watched",
+    "progress_ratio",
+];
+
+/// The columns `row_to_entry` reads, in the order it reads them.
+///
+/// Selecting these explicitly and reading them by position matters: looking a
+/// column up by name costs a string comparison per column, per row, and that
+/// added up to most of the time a 2,000-entry list took to load.
+pub const ENTRY_COLUMNS: &str = "id, media_type, category, title, sort_title, \
+     original_title, release_year, description, cover_path, status, rating, progress, \
+     progress_unit, total_units, runtime_minutes, started_on, finished_on, notes, \
+     created_at, updated_at, deleted_at, grade, season_count, episode_count, \
+     episodes_watched, progress_ratio";
+
 pub fn row_to_entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
     Ok(Entry {
-        id: row.get("id")?,
-        media_type: parse_column(row, "media_type")?,
-        category: parse_optional_column(row, "category")?,
-        title: row.get("title")?,
-        sort_title: row.get("sort_title")?,
-        original_title: row.get("original_title")?,
-        release_year: row.get("release_year")?,
-        description: row.get("description")?,
-        cover_path: row.get("cover_path")?,
-        status: row.get("status")?,
-        rating: row.get("rating")?,
-        progress: row.get("progress")?,
-        progress_unit: row.get("progress_unit")?,
-        total_units: row.get("total_units")?,
-        runtime_minutes: row.get("runtime_minutes")?,
-        started_on: row.get("started_on")?,
-        finished_on: row.get("finished_on")?,
-        notes: row.get("notes")?,
-        created_at: row.get("created_at")?,
-        updated_at: row.get("updated_at")?,
-        deleted_at: row.get("deleted_at")?,
-        grade: row.get("grade")?,
-        season_count: row.get("season_count")?,
-        episode_count: row.get("episode_count")?,
-        episodes_watched: row.get("episodes_watched")?,
-        progress_ratio: row.get("progress_ratio")?,
+        id: row.get(0)?,
+        media_type: parse_column(row, 1)?,
+        category: parse_optional_column(row, 2)?,
+        title: row.get(3)?,
+        sort_title: row.get(4)?,
+        original_title: row.get(5)?,
+        release_year: row.get(6)?,
+        description: row.get(7)?,
+        cover_path: row.get(8)?,
+        status: row.get(9)?,
+        rating: row.get(10)?,
+        progress: row.get(11)?,
+        progress_unit: row.get(12)?,
+        total_units: row.get(13)?,
+        runtime_minutes: row.get(14)?,
+        started_on: row.get(15)?,
+        finished_on: row.get(16)?,
+        notes: row.get(17)?,
+        created_at: row.get(18)?,
+        updated_at: row.get(19)?,
+        deleted_at: row.get(20)?,
+        grade: row.get(21)?,
+        season_count: row.get(22)?,
+        episode_count: row.get(23)?,
+        episodes_watched: row.get(24)?,
+        progress_ratio: row.get(25)?,
     })
 }
 
 pub fn get(conn: &Connection, id: i64) -> Result<Entry> {
-    let mut statement = conn.prepare_cached("SELECT * FROM v_entries WHERE id = ?1")?;
+    let mut statement = conn.prepare_cached(&format!(
+        "SELECT {ENTRY_COLUMNS} FROM v_entries WHERE id = ?1"
+    ))?;
     match statement.query_row([id], row_to_entry) {
         Ok(entry) => Ok(entry),
         Err(rusqlite::Error::QueryReturnedNoRows) => Err(Error::NotFound(id)),
@@ -260,7 +308,7 @@ pub fn update(conn: &Connection, id: i64, patch: &EntryPatch) -> Result<Entry> {
 }
 
 pub fn list(conn: &Connection, filter: &EntryFilter) -> Result<Vec<Entry>> {
-    let mut sql = String::from("SELECT * FROM v_entries v WHERE 1 = 1");
+    let mut sql = format!("SELECT {ENTRY_COLUMNS} FROM v_entries v WHERE 1 = 1");
     let mut args: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
 
     if !filter.include_deleted.unwrap_or(false) {
@@ -306,26 +354,11 @@ pub fn list(conn: &Connection, filter: &EntryFilter) -> Result<Vec<Entry>> {
     }
 
     let sort = filter.sort.unwrap_or_default();
-    let custom = if sort == super::models::EntrySort::Custom {
-        let key = filter
-            .custom_field
-            .as_deref()
-            .ok_or_else(|| Error::Validation("choose a field to sort by".into()))?;
-        let field = super::custom_fields::find_field(conn, key)?
-            .ok_or_else(|| Error::Validation(format!("there is no custom field called '{key}'")))?;
-        Some((field.id, column_for(field.kind)))
-    } else {
-        None
-    };
-
     sql.push_str(" ORDER BY ");
-    sql.push_str(&order_clause(
-        sort,
-        filter.descending.unwrap_or(false),
-        custom,
-    ));
+    sql.push_str(&order_clause(sort, filter.descending.unwrap_or(false)));
 
-    let mut statement = conn.prepare(&sql)?;
+    // Cached: the library re-runs the same query after every edit.
+    let mut statement = conn.prepare_cached(&sql)?;
     let params: Vec<&dyn rusqlite::ToSql> = args.iter().map(|arg| arg.as_ref()).collect();
     let rows = statement.query_map(params.as_slice(), row_to_entry)?;
 
@@ -336,22 +369,7 @@ pub fn list(conn: &Connection, filter: &EntryFilter) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
-/// The shadow column a kind sorts by. Text is folded so case does not decide order.
-fn column_for(kind: super::custom_fields::FieldKind) -> &'static str {
-    use super::custom_fields::FieldKind;
-    match kind {
-        FieldKind::Number => "value_num",
-        FieldKind::Date => "value_date",
-        FieldKind::Boolean => "value_bool",
-        FieldKind::Text | FieldKind::Url | FieldKind::Select => "lower(value_text)",
-    }
-}
-
-fn order_clause(
-    sort: super::models::EntrySort,
-    descending: bool,
-    custom: Option<(i64, &'static str)>,
-) -> String {
+fn order_clause(sort: super::models::EntrySort, descending: bool) -> String {
     use super::models::EntrySort;
 
     let direction = if descending { "DESC" } else { "ASC" };
@@ -366,16 +384,6 @@ fn order_clause(
         EntrySort::Finished => {
             format!("v.finished_on IS NULL ASC, v.finished_on {direction}, v.sort_title ASC, v.id")
         }
-        EntrySort::Custom => match custom {
-            Some((field_id, column)) => {
-                let value = format!(
-                    "(SELECT {column} FROM entry_custom_values cv WHERE cv.entry_id = v.id AND cv.field_id = {field_id})"
-                );
-                // Entries without a value sort last, in both directions.
-                format!("{value} IS NULL ASC, {value} {direction}, v.sort_title ASC, v.id")
-            }
-            None => "v.sort_title ASC, v.id".to_string(),
-        },
     }
 }
 
@@ -387,8 +395,9 @@ pub fn counts(conn: &Connection) -> Result<EntryCounts> {
     )?;
 
     let mut by_media_type = std::collections::BTreeMap::new();
-    let mut statement = conn
-        .prepare("SELECT media_type, COUNT(*) FROM entries WHERE deleted_at IS NULL GROUP BY 1")?;
+    let mut statement = conn.prepare_cached(
+        "SELECT media_type, COUNT(*) FROM entries WHERE deleted_at IS NULL GROUP BY 1",
+    )?;
     let rows = statement.query_map([], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
     })?;
@@ -398,7 +407,7 @@ pub fn counts(conn: &Connection) -> Result<EntryCounts> {
     }
 
     let mut by_grade = std::collections::BTreeMap::new();
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare_cached(
         "SELECT COALESCE(grade, 'none'), COUNT(*) FROM v_entries
          WHERE deleted_at IS NULL GROUP BY 1",
     )?;

@@ -7,7 +7,6 @@ pub mod entries;
 pub mod external_ids;
 pub mod migrations;
 pub mod models;
-pub mod settings;
 pub mod shows;
 pub mod tags;
 
@@ -42,6 +41,15 @@ pub fn open_in_memory() -> Result<Connection> {
 fn configure(conn: &Connection) -> Result<()> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
     conn.busy_timeout(Duration::from_secs(5))?;
+
+    // WAL plus NORMAL is the usual recommendation: durable across app crashes,
+    // and far fewer fsyncs than FULL. FULL is not worth the cost for a local
+    // catalogue that also keeps its own backups.
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    // 32 MiB of page cache and temporary tables in memory: this database is
+    // small enough to live almost entirely in cache.
+    conn.pragma_update(None, "cache_size", -32_000)?;
+    conn.pragma_update(None, "temp_store", "MEMORY")?;
     Ok(())
 }
 

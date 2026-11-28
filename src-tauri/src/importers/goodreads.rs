@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use super::{FileImporter, ImportRecord, clean_date, parse_year, scale_five_to_ten, split_tags};
-use crate::db::models::{MediaType, validate_local_date};
+use crate::db::models::MediaType;
 use crate::error::{Error, Result};
 
 pub struct Goodreads;
@@ -143,12 +143,6 @@ fn decode(bytes: &[u8]) -> String {
         Ok(text) => text.to_string(),
         Err(_) => bytes.iter().map(|byte| *byte as char).collect(),
     }
-}
-
-// Used by the parser above through `clean_date`, which validates.
-#[allow(dead_code)]
-fn is_date(value: &str) -> bool {
-    validate_local_date(value).is_ok()
 }
 
 #[cfg(test)]

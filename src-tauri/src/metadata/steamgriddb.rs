@@ -80,16 +80,6 @@ pub fn has_key() -> Result<bool> {
     Ok(get_key(KEY_NAME)?.is_some())
 }
 
-/// The key a caller needs, or an error naming where to get one.
-pub fn required_key() -> Result<String> {
-    match get_key(KEY_NAME)? {
-        Some(key) => Ok(key),
-        None => Err(crate::error::Error::Validation(
-            "SteamGridDB needs a free API key. Add one in Settings → Store libraries.".into(),
-        )),
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

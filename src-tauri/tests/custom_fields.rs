@@ -3,7 +3,7 @@
 //! Custom field definitions, values and sorting.
 
 use everytracker_lib::db::custom_fields::{self, FieldInput, FieldKind, FieldValue};
-use everytracker_lib::db::models::{EntryFilter, EntrySort, MediaType, NewEntry};
+use everytracker_lib::db::models::{MediaType, NewEntry};
 use everytracker_lib::db::{entries, open_in_memory};
 use everytracker_lib::error::Error;
 use rusqlite::Connection;
@@ -210,78 +210,6 @@ fn a_field_only_accepts_values_from_its_media_type() {
             .unwrap()
             .is_empty()
     );
-}
-
-#[test]
-fn entries_sort_by_a_custom_field_with_missing_values_last() {
-    let conn = fresh();
-    let first = create(&conn, MediaType::Book, "Alpha");
-    let second = create(&conn, MediaType::Book, "Beta");
-    let third = create(&conn, MediaType::Book, "Gamma");
-
-    let field =
-        custom_fields::create_field(&conn, &input("Pages read", FieldKind::Number)).unwrap();
-    custom_fields::set_values(&conn, first, &[value(&field.key, Some("300"))]).unwrap();
-    custom_fields::set_values(&conn, second, &[value(&field.key, Some("120"))]).unwrap();
-    // third gets no value
-
-    let sorted = entries::list(
-        &conn,
-        &EntryFilter {
-            sort: Some(EntrySort::Custom),
-            custom_field: Some(field.key.clone()),
-            ..EntryFilter::default()
-        },
-    )
-    .unwrap();
-
-    let titles: Vec<&str> = sorted.iter().map(|entry| entry.title.as_str()).collect();
-    assert_eq!(titles, vec!["Beta", "Alpha", "Gamma"]);
-
-    let reversed = entries::list(
-        &conn,
-        &EntryFilter {
-            sort: Some(EntrySort::Custom),
-            custom_field: Some(field.key.clone()),
-            descending: Some(true),
-            ..EntryFilter::default()
-        },
-    )
-    .unwrap();
-    let titles: Vec<&str> = reversed.iter().map(|entry| entry.title.as_str()).collect();
-    // Unrated-style missing values stay last in both directions.
-    assert_eq!(titles, vec!["Alpha", "Beta", "Gamma"]);
-
-    // A date field sorts chronologically.
-    let date = custom_fields::create_field(&conn, &input("Lent on", FieldKind::Date)).unwrap();
-    custom_fields::set_values(&conn, third, &[value(&date.key, Some("2026-01-05"))]).unwrap();
-    custom_fields::set_values(&conn, first, &[value(&date.key, Some("2025-12-31"))]).unwrap();
-    let by_date = entries::list(
-        &conn,
-        &EntryFilter {
-            sort: Some(EntrySort::Custom),
-            custom_field: Some(date.key),
-            ..EntryFilter::default()
-        },
-    )
-    .unwrap();
-    assert_eq!(by_date[0].title, "Alpha");
-    assert_eq!(by_date[1].title, "Gamma");
-}
-
-#[test]
-fn sorting_by_an_unknown_field_is_a_validation_error() {
-    let conn = fresh();
-    let error = entries::list(
-        &conn,
-        &EntryFilter {
-            sort: Some(EntrySort::Custom),
-            custom_field: Some("nope".into()),
-            ..EntryFilter::default()
-        },
-    )
-    .unwrap_err();
-    assert!(matches!(error, Error::Validation(_)));
 }
 
 #[test]

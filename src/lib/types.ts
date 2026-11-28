@@ -150,7 +150,7 @@ export interface FieldInput {
   options?: string[];
 }
 
-export type EntrySort = "title" | "rating" | "created" | "finished" | "custom";
+export type EntrySort = "title" | "rating" | "created" | "finished";
 
 export interface EntryFilter {
   mediaType?: MediaType | null;
@@ -162,8 +162,6 @@ export interface EntryFilter {
   includeDeleted?: boolean | null;
   sort?: EntrySort;
   descending?: boolean | null;
-  /** Field key used when `sort` is `custom`. */
-  customField?: string | null;
 }
 
 export interface NewEntry {

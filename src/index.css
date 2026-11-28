@@ -18,10 +18,7 @@
   --color-ok: #57e389;
   --color-warn: #f6d32d;
   --color-danger: #ff7b63;
-  --color-info: #78c8ff;
 
-  --radius-control: 6px;
-  --radius-popover: 12px;
 }
 
 /*
@@ -44,7 +41,6 @@
   --color-ok: #1b855e;
   --color-warn: #9a6a00;
   --color-danger: #c01c28;
-  --color-info: #1c71d8;
 }
 
 @layer base {

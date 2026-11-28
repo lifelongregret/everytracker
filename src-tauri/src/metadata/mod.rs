@@ -353,15 +353,6 @@ pub fn year_from_date(value: &str) -> Option<i64> {
     value.get(0..4).and_then(|year| year.parse().ok())
 }
 
-/// Providers disagree about where the number lives; keep only digits.
-pub fn leading_number(value: &serde_json::Value) -> Option<i64> {
-    match value {
-        serde_json::Value::Number(number) => number.as_i64(),
-        serde_json::Value::String(text) => text.trim().parse().ok(),
-        _ => None,
-    }
-}
-
 /// A JSON string that may be absent, null, or an object with a `value` field.
 pub fn text_or_value(value: &serde_json::Value) -> Option<String> {
     if let Some(text) = value.as_str() {
