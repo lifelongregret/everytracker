@@ -51,14 +51,20 @@ export function watchSystemTheme(onChange: () => void): () => void {
 
 /* ------------------------------------------------------------- font size */
 
-export const FONT_SIZES = [12, 18, 24, 32] as const;
-export type FontSize = (typeof FONT_SIZES)[number];
+export const FONT_MIN = 12;
+export const FONT_MAX = 32;
+export const FONT_DEFAULT = 18;
+
+/** Anywhere in the 12–32px range; the slider picks whole pixels. */
+export type FontSize = number;
 
 const FONT_KEY = "everytracker.fontSize";
 
 export function loadFontSize(): FontSize {
   const stored = Number(storage()?.getItem(FONT_KEY));
-  return (FONT_SIZES as readonly number[]).includes(stored) ? (stored as FontSize) : 18;
+  return Number.isFinite(stored) && stored >= FONT_MIN && stored <= FONT_MAX
+    ? Math.round(stored)
+    : FONT_DEFAULT;
 }
 
 /**

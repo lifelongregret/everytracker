@@ -89,9 +89,12 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 border-b border-surface-800 px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-surface-700 bg-surface-900 px-3 py-2">
         <Logo className="h-6 w-6" />
-        <nav className="flex flex-1 items-center justify-center gap-1" aria-label="Main">
+        <nav
+          className="mx-auto flex items-center gap-0.5 rounded-[9px] bg-surface-800 p-0.5"
+          aria-label="Main"
+        >
           {TABS.map(({ id, label }) => {
             const centred = id === "library";
             return (
@@ -100,10 +103,10 @@ export default function App() {
                 type="button"
                 onClick={() => setTab(id)}
                 aria-current={tab === id ? "page" : undefined}
-                className={`rounded-md px-4 py-1.5 text-sm transition ${
+                className={`rounded-[7px] px-4 py-1 text-sm font-medium transition ${
                   tab === id
-                    ? "bg-surface-800 text-ink-100"
-                    : "text-ink-500 hover:bg-surface-800/60 hover:text-ink-100"
+                    ? "bg-surface-700 text-ink-100 shadow-sm"
+                    : "text-ink-500 hover:text-ink-100"
                 } ${centred ? "order-2" : id === "tierlist" ? "order-1" : "order-3"}`}
               >
                 {label}

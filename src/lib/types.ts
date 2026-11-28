@@ -308,6 +308,7 @@ export interface FileImportReport {
 
 export interface SteamSettings {
   steamId: string | null;
+  hasKey: boolean;
 }
 
 export interface LibraryImportReport {

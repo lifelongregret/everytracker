@@ -157,7 +157,7 @@ pub fn run() {
             commands::importer_commit,
             commands::steam_settings,
             commands::steam_sign_in,
-            commands::steam_local_import,
+            commands::steam_import,
             commands::fetch_game_cover,
             commands::set_steamgriddb_key,
             commands::clear_steamgriddb_key,

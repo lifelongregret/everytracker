@@ -183,7 +183,7 @@ export function ShowsEditor({
       })}
 
       <section className="rounded-lg border border-dashed border-surface-600 p-3">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">Add season</h3>
+        <h3 className="text-xs text-ink-500">Add season</h3>
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="flex w-20 flex-col gap-1 text-xs text-ink-500">
             Number

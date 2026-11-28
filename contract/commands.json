@@ -53,7 +53,7 @@
   "set_season_watched",
   "set_steamgriddb_key",
   "steamgriddb_status",
-  "steam_local_import",
+  "steam_import",
   "steam_settings",
   "steam_sign_in",
   "suggest_entries",

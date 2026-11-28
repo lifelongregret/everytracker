@@ -95,8 +95,12 @@ export const api = {
   /** Opens Steam's OpenID page; resolves the SteamID64. */
   steamSignIn: () => invoke<SteamSettings>("steam_sign_in"),
 
-  /** Games installed on this machine: no key, no network. */
-  steamLocalImport: () => invoke<LibraryImportReport>("steam_local_import"),
+  /**
+   * The whole Steam library when a Web API key is stored, otherwise what is
+   * installed on this machine.
+   */
+  steamImport: (key: string | null) =>
+    invoke<LibraryImportReport>("steam_import", { key }),
 
   /** Fetches portrait cover art for one game from SteamGridDB. */
   fetchGameCover: (entryId: number) => invoke<boolean>("fetch_game_cover", { entryId }),

@@ -250,7 +250,7 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
 
       <div className="flex flex-wrap items-start gap-3">
         <label className="flex w-36 flex-col gap-1.5">
-          <span className="text-[11px] uppercase tracking-wide text-ink-500">Type</span>
+          <span className="text-[11px] text-ink-500">Type</span>
           <select
             aria-label="Type"
             value={mediaType}
@@ -267,7 +267,7 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
 
         {mediaType === "show" && (
           <label className="flex w-32 flex-col gap-1.5">
-            <span className="text-[11px] uppercase tracking-wide text-ink-500">Category</span>
+            <span className="text-[11px] text-ink-500">Category</span>
             <select
               aria-label="Category"
               value={category}
@@ -283,7 +283,7 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
 
         <div className="relative min-w-64 flex-1">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] uppercase tracking-wide text-ink-500">Title</span>
+            <span className="text-[11px] text-ink-500">Title</span>
             <input
               ref={input}
               aria-label="Title"
@@ -359,7 +359,7 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
                       {hit.title}
                       {hit.year ? <span className="text-ink-500"> ({hit.year})</span> : null}
                     </span>
-                    <span className="shrink-0 text-[11px] uppercase tracking-wide text-ink-500">
+                    <span className="shrink-0 text-[11px] text-ink-500">
                       {hit.provider}
                     </span>
                   </li>

@@ -5,7 +5,7 @@ import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
-import { FONT_SIZES } from "../../lib/theme";
+import { FONT_MAX, FONT_MIN } from "../../lib/theme";
 import type { FontSize, Theme } from "../../lib/theme";
 import type {
   AppStatus,
@@ -119,7 +119,7 @@ export function SettingsDialog({
       footer={<Button onClick={onClose}>Close</Button>}
     >
       <section>
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">Appearance</h3>
+        <h3 className="text-xs text-ink-500">Appearance</h3>
         <div className="mt-2 flex gap-2">
           {(["dark", "light", "system"] as Theme[]).map((candidate) => (
             <Button
@@ -131,17 +131,19 @@ export function SettingsDialog({
             </Button>
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs uppercase tracking-wide text-ink-500">Text size</span>
-          {FONT_SIZES.map((size) => (
-            <Button
-              key={size}
-              onClick={() => onFontSize(size)}
-              className={fontSize === size ? "border-accent-400 text-ink-100" : ""}
-            >
-              {size}px
-            </Button>
-          ))}
+        <div className="mt-4 flex items-center gap-3">
+          <span className="shrink-0 text-xs text-ink-500">Text size</span>
+          <input
+            type="range"
+            aria-label="Text size"
+            min={FONT_MIN}
+            max={FONT_MAX}
+            step={1}
+            value={fontSize}
+            onChange={(event) => onFontSize(Number(event.target.value))}
+            className="slider h-1.5 w-56 cursor-pointer appearance-none rounded-full"
+          />
+          <span className="w-12 shrink-0 text-xs tabular-nums text-ink-300">{fontSize}px</span>
         </div>
 
         <p className="mt-2 text-xs text-ink-500">
@@ -150,7 +152,7 @@ export function SettingsDialog({
       </section>
 
       <section className="mt-6">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">Export and import</h3>
+        <h3 className="text-xs text-ink-500">Export and import</h3>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button onClick={() => void exportAs("archive")} disabled={busy}>
             Export archive…
@@ -191,7 +193,7 @@ export function SettingsDialog({
       
       <section className="mt-6">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-xs uppercase tracking-wide text-ink-500">
+          <h3 className="text-xs text-ink-500">
             Trash {trash.length > 0 && <span className="text-ink-300">({trash.length})</span>}
           </h3>
           {trash.length > 0 && (
@@ -271,7 +273,7 @@ export function SettingsDialog({
       <CustomFieldsSection fields={fields} busy={busy} onChanged={load} onError={onError} />
 
       <section className="mt-6">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">Backups</h3>
+        <h3 className="text-xs text-ink-500">Backups</h3>
         <p className="mt-2 text-xs text-ink-500">
           A copy is taken every time the app starts, and the newest three are kept.
         </p>
@@ -308,7 +310,7 @@ export function SettingsDialog({
       </section>
 
       <section className="mt-6">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">Diagnostics</h3>
+        <h3 className="text-xs text-ink-500">Diagnostics</h3>
         <dl className="mt-2 grid grid-cols-[max-content_1fr] items-baseline gap-x-6 gap-y-2 text-sm">
           <dt className="text-ink-500">Database</dt>
           <dd className="break-all font-mono text-xs leading-5 text-ink-300">
@@ -450,7 +452,7 @@ function CustomFieldsSection({
   return (
     <section className="mt-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xs uppercase tracking-wide text-ink-500">
+        <h3 className="text-xs text-ink-500">
           Your fields {fields.length > 0 && <span className="text-ink-300">({fields.length})</span>}
         </h3>
         <Button onClick={startCreate} disabled={busy || saving}>
@@ -643,7 +645,7 @@ function ProvidersSection({
 
   return (
     <section className="mt-6">
-      <h3 className="text-xs uppercase tracking-wide text-ink-500">Providers</h3>
+      <h3 className="text-xs text-ink-500">Providers</h3>
 
 
       <ul className="mt-2 flex flex-col gap-3">
@@ -796,7 +798,7 @@ function ServiceImportSection({
 
   return (
     <section className="mt-6">
-      <h3 className="text-xs uppercase tracking-wide text-ink-500">Import from another service</h3>
+      <h3 className="text-xs text-ink-500">Import from another service</h3>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="flex min-w-56 flex-col gap-1 text-xs text-ink-500">
           Service
@@ -877,13 +879,18 @@ function StoreLibrariesSection({
   onError: (message: string) => void;
 }) {
   const [steam, setSteam] = useState<SteamSettings | null>(null);
-  const [busy, setBusy] = useState<"steam" | "local" | "signin" | null>(null);
+  const [busy, setBusy] = useState<"steam" | "signin" | null>(null);
+  const [key, setKey] = useState("");
+  const [steamId, setSteamId] = useState<string | null>(null);
   const [report, setReport] = useState<LibraryImportReport | null>(null);
 
   useEffect(() => {
     void api
       .steamSettings()
-      .then(setSteam)
+      .then((current) => {
+        setSteam(current);
+        setSteamId(current.steamId);
+      })
       .catch(() => setSteam(null));
 
   }, []);
@@ -894,6 +901,7 @@ function StoreLibrariesSection({
     try {
       const signed = await api.steamSignIn();
       setSteam(signed);
+      setSteamId(signed.steamId);
       onNotice("Signed in to Steam");
     } catch (cause) {
       onError(describeError(cause));
@@ -902,13 +910,15 @@ function StoreLibrariesSection({
     }
   }
 
-  async function importLocal() {
-    setBusy("local");
+  async function importLibrary() {
+    setBusy("steam");
     setReport(null);
     try {
-      const result = await api.steamLocalImport();
+      const result = await api.steamImport(key.trim() === "" ? null : key.trim());
       setReport(result);
-      onNotice(`${result.added} installed games imported`);
+      setKey("");
+      onNotice(`${result.added} games imported`);
+      setSteam(await api.steamSettings());
       onChanged();
     } catch (cause) {
       onError(describeError(cause));
@@ -933,11 +943,33 @@ function StoreLibrariesSection({
             <Button onClick={() => void signIn()} disabled={busy !== null}>
               {busy === "signin" ? "Waiting for the browser…" : "Sign in with Steam"}
             </Button>
-            <Button onClick={() => void importLocal()} disabled={busy !== null}>
-              {busy === "local" ? "Importing…" : "Import installed games"}
+            <Button onClick={() => void importLibrary()} disabled={busy !== null}>
+              {busy === "steam" ? "Importing…" : "Import library"}
             </Button>
           </div>
         </div>
+
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] text-ink-500">
+            Web API key{" "}
+            <span className="normal-case text-ink-500">
+              {steam?.hasKey ? "(stored)" : "(optional)"}
+            </span>
+            <input
+              aria-label="Steam Web API key"
+              type="password"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              placeholder={steam?.hasKey ? "Replace the stored key…" : "Paste a key to import everything"}
+              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
+            />
+          </label>
+        </div>
+        <p className="mt-1 text-[11px] text-ink-500">
+          {steamId
+            ? "Signed in. Without a key this imports the games installed here; a key adds the rest of the account."
+            : "Sign in first: without a key this imports the games installed here, with one it imports everything owned."}
+        </p>
       </div>
 
       {report && (
@@ -977,7 +1009,7 @@ function CoverArtSection({
 
   return (
     <section className="mt-6">
-      <h3 className="text-xs uppercase tracking-wide text-ink-500">Cover art</h3>
+      <h3 className="text-xs text-ink-500">Cover art</h3>
       <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-ink-100">SteamGridDB</span>
@@ -986,7 +1018,7 @@ function CoverArtSection({
           </span>
         </div>
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] text-ink-500">
             SteamGridDB API key
             <input
               aria-label="SteamGridDB API key"

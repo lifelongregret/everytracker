@@ -8,6 +8,28 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-29
+
+### Changed
+
+- **"Import library" replaces "Import installed games".** One button: with a Steam Web API key it
+  imports the whole owned library, without one it imports the games installed on this machine and
+  the report says so. The key field is back, inline and optional — the full list is simply not
+  reachable from sign-in alone, because Steam's owned-games endpoint is key-only.
+- **Text size is a slider**, 12–32px with a live readout, instead of four buttons.
+- **Credits shows the version only**; the app description under the title is gone.
+- **Adwaita styling throughout.** The palette, button shapes and heights, entry focus rings, dialog
+  window and header bar, view switcher tabs, card corners and the slider handle now follow GNOME's
+  Adwaita: `#242424` window, `#303030` view, `#3584e4` accent, 6px controls, 12px dialogs, sentence
+  case labels.
+
+### Notes
+
+- Cover art during a Steam import is only fetched when a SteamGridDB key exists; otherwise there is
+  nothing worth downloading, since Steam's own header image cannot fill a 2:3 card.
+
+## [1.5.1] - 2026-11-29
+
 ## [1.5.1] - 2026-11-29
 
 ### Fixed

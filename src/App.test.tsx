@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { appStatus } from "./test/fixtures";
 
@@ -56,7 +56,7 @@ const { apiMock } = vi.hoisted(() => {
       importerCommit: command(),
       steamSettings: command(),
       steamSignIn: command(),
-      steamLocalImport: command(),
+      steamImport: command(),
       fetchGameCover: command(),
       setSteamgriddbKey: command(),
       clearSteamgriddbKey: command(),
@@ -91,7 +91,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
@@ -111,7 +111,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
@@ -148,7 +148,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
@@ -186,9 +186,9 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
-    apiMock.steamSignIn.mockResolvedValue({ steamId: "76561198000000000" });
+    apiMock.steamSignIn.mockResolvedValue({ steamId: "76561198000000000", hasKey: false });
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
@@ -200,7 +200,7 @@ describe("app shell", () => {
     expect(screen.queryByLabelText("SteamID64")).not.toBeInTheDocument();
   });
 
-  it("scales the interface from the text size buttons", async () => {
+  it("scales the interface from the text size slider", async () => {
     apiMock.appStatus.mockResolvedValue(appStatus);
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
@@ -208,17 +208,18 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
 
-    for (const size of ["12px", "18px", "24px", "32px"]) {
-      expect(screen.getByRole("button", { name: size })).toBeInTheDocument();
-    }
+    const slider = screen.getByLabelText("Text size") as HTMLInputElement;
+    expect(slider.type).toBe("range");
+    expect(slider.min).toBe("12");
+    expect(slider.max).toBe("32");
 
-    await userEvent.click(screen.getByRole("button", { name: "24px" }));
+    fireEvent.change(slider, { target: { value: "24" } });
     expect(document.documentElement.style.fontSize).toBe("24px");
   });
 
@@ -229,7 +230,7 @@ describe("app shell", () => {
     apiMock.listBackups.mockResolvedValue([]);
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.metadataProviders.mockResolvedValue([
       {
         id: "tmdb",
@@ -263,7 +264,7 @@ describe("app shell", () => {
     expect(screen.queryByText("Open Library")).not.toBeInTheDocument();
   });
 
-  it("imports the games installed on this machine without a key", async () => {
+  it("imports a Steam library, falling back to local games without a key", async () => {
     apiMock.appStatus.mockResolvedValue(appStatus);
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
@@ -271,9 +272,9 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
-    apiMock.steamLocalImport.mockResolvedValue({
+    apiMock.steamImport.mockResolvedValue({
       source: "Steam (installed)",
       added: 37,
       skipped: 3,
@@ -284,9 +285,9 @@ describe("app shell", () => {
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Import installed games" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Import library" }));
 
-    expect(apiMock.steamLocalImport).toHaveBeenCalled();
+    expect(apiMock.steamImport).toHaveBeenCalledWith(null);
     expect(
       await screen.findByText(/Steam \(installed\): 37 added · 3 already here · 0 failed/),
     ).toBeInTheDocument();
@@ -300,7 +301,7 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
     apiMock.importLibrary.mockResolvedValue({

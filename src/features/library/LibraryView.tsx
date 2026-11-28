@@ -364,7 +364,7 @@ export function LibraryView({
         ) : (
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-surface-800 text-left text-xs uppercase tracking-wide text-ink-500">
+              <tr className="border-b border-surface-800 text-left text-xs text-ink-500">
                 <th className="w-8 py-2 pr-2">
                   <input
                     type="checkbox"
@@ -455,7 +455,7 @@ function EntryCard({
 
   return (
     <button type="button" onClick={onOpen} className="group block w-full text-left" title={title}>
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-surface-700 bg-gradient-to-br from-surface-800 to-surface-900 transition group-hover:border-surface-600">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[12px] border border-surface-600 bg-gradient-to-br from-surface-800 to-surface-700 transition group-hover:border-accent-500/50">
         {url && !broken ? (
           <img
             src={url}

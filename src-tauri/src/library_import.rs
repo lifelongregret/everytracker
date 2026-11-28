@@ -10,6 +10,7 @@ use crate::metadata::Http;
 use crate::paths::AppPaths;
 
 pub const STEAM_ID_KEY: &str = "steam_id";
+pub const STEAM_KEY_NAME: &str = "steam-web";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +51,93 @@ pub struct StoreGame {
     source: &'static str,
     played_minutes: Option<i64>,
     cover_url: Option<String>,
+}
+
+// ------------------------------------------------------------------- steam
+
+#[derive(serde::Deserialize)]
+struct OwnedGames {
+    response: OwnedGamesBody,
+}
+
+#[derive(serde::Deserialize)]
+struct OwnedGamesBody {
+    #[serde(default)]
+    games: Vec<SteamGame>,
+}
+
+#[derive(serde::Deserialize)]
+struct SteamGame {
+    appid: i64,
+    name: Option<String>,
+    #[serde(default)]
+    playtime_forever: i64,
+}
+
+/// The whole owned library, which needs Steam's free publisher key.
+fn steam_games(http: &dyn Http, key: &str, steam_id: &str) -> Result<Vec<StoreGame>> {
+    let url = format!(
+        "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key={}&steamid={}&include_appinfo=1&include_played_free_games=1&format=json",
+        urlencoding::encode(key),
+        urlencoding::encode(steam_id.trim())
+    );
+
+    let payload = http.get_json(&url)?;
+    let parsed: OwnedGames = serde_json::from_value(payload).map_err(|error| {
+        Error::Validation(format!(
+            "Steam did not return a library: {error}. Check the SteamID and that the profile's game \
+             details are public."
+        ))
+    })?;
+
+    if parsed.response.games.is_empty() {
+        return Err(Error::Validation(
+            "Steam returned an empty library. Either the SteamID is wrong or the profile's game \
+             details are private."
+                .into(),
+        ));
+    }
+
+    Ok(parsed
+        .response
+        .games
+        .into_iter()
+        .filter_map(|game| {
+            let title = game.name?;
+            if title.trim().is_empty() {
+                return None;
+            }
+            Some(StoreGame {
+                title,
+                external_id: game.appid.to_string(),
+                source: "steam",
+                played_minutes: Some(game.playtime_forever),
+                cover_url: Some(format!(
+                    "https://cdn.akamai.steamstatic.com/steam/apps/{}/header.jpg",
+                    game.appid
+                )),
+            })
+        })
+        .collect())
+}
+
+pub fn import_steam(
+    conn: &Connection,
+    paths: &AppPaths,
+    http: &dyn Http,
+    key: &str,
+    steam_id: &str,
+    fetch_covers: bool,
+) -> Result<LibraryImportReport> {
+    let games = steam_games(http, key, steam_id)?;
+    write_games(
+        conn,
+        paths,
+        Some(http),
+        games,
+        fetch_covers,
+        LibraryImportReport::new("Steam"),
+    )
 }
 
 // ------------------------------------------------------------------ writing
@@ -218,6 +306,45 @@ mod tests {
 
     fn memory() -> Connection {
         crate::db::open_in_memory().expect("in-memory database")
+    }
+
+    #[test]
+    fn parses_an_owned_games_response() {
+        use serde_json::Value;
+
+        struct Fixture(Value);
+        impl Http for Fixture {
+            fn get_json(&self, _url: &str) -> Result<Value> {
+                Ok(self.0.clone())
+            }
+            fn get_json_with_headers(&self, url: &str, _: &[(&str, &str)]) -> Result<Value> {
+                self.get_json(url)
+            }
+            fn post_json(&self, _: &str, _: &Value) -> Result<Value> {
+                Err(Error::Internal("unused".into()))
+            }
+            fn get_bytes(&self, _: &str) -> Result<Vec<u8>> {
+                Err(Error::Internal("unused".into()))
+            }
+        }
+
+        let http = Fixture(serde_json::json!({
+            "response": { "games": [
+                { "appid": 1145360, "name": "Hades", "playtime_forever": 150 },
+                { "appid": 3 }
+            ]}
+        }));
+
+        let games = steam_games(&http, "key", "76561198000000000").unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].title, "Hades");
+        assert_eq!(games[0].played_minutes, Some(150));
+
+        let empty = Fixture(serde_json::json!({ "response": { "games": [] } }));
+        assert!(matches!(
+            steam_games(&empty, "key", "1").unwrap_err(),
+            Error::Validation(_)
+        ));
     }
 
     #[test]

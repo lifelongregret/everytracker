@@ -251,7 +251,7 @@ export function MetadataDialog({ entry, onClose, onApplied, onError }: Props) {
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-surface-800 text-left text-xs uppercase tracking-wide text-ink-500">
+              <tr className="border-b border-surface-800 text-left text-xs text-ink-500">
                 <th className="w-8 py-2" />
                 <th className="py-2 pr-3 font-medium">Field</th>
                 <th className="py-2 pr-3 font-medium">Now</th>

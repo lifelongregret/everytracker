@@ -27,14 +27,12 @@ export function CreditsView({ version }: Props) {
         <Logo />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">EveryTracker</h1>
-          <p className="text-sm text-ink-500">
-            Version {version} · a local-first tracker for games, books, movies and shows
-          </p>
+          <p className="text-sm text-ink-500">Version {version}</p>
         </div>
       </div>
 
       <section className="mt-10">
-        <h2 className="text-xs uppercase tracking-wide text-ink-500">Data providers</h2>
+        <h2 className="text-xs text-ink-500">Data providers</h2>
         {providers.length === 0 ? (
           <p className="mt-2 text-sm text-ink-300">
             No metadata providers are enabled. Every entry in this library was entered by hand.

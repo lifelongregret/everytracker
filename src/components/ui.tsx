@@ -24,10 +24,13 @@ export function Button({
   title?: string;
   className?: string;
 }) {
+  // libadwaita: raised buttons sit a shade above the surface, suggested ones
+  // are solid accent, destructive ones are solid red.
   const styles: Record<ButtonVariant, string> = {
-    primary: "bg-accent-500 text-white hover:bg-accent-500/90",
-    ghost: "border border-surface-600 text-ink-100 hover:border-surface-600/80 hover:bg-surface-800",
-    danger: "border border-danger/40 text-danger hover:bg-danger/10",
+    primary: "bg-accent-500 text-white shadow-sm hover:bg-accent-400 active:bg-accent-500",
+    ghost:
+      "border border-surface-600 bg-surface-700/60 text-ink-100 shadow-sm hover:bg-surface-700 active:bg-surface-600",
+    danger: "bg-[#e01b24] text-white shadow-sm hover:bg-[#c30000] active:bg-[#a50000]",
   };
 
   return (
@@ -36,7 +39,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}
+      className={`inline-flex h-[34px] items-center gap-1.5 rounded-[6px] px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}
     >
       {children}
     </button>
@@ -241,9 +244,9 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         ref={panel}
-        className={`mt-8 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} rounded-xl border border-surface-700 bg-surface-900 shadow-2xl`}
+        className={`mt-8 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} overflow-hidden rounded-[12px] border border-surface-600 bg-surface-900 shadow-[0_18px_50px_rgba(0,0,0,0.55)]`}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-surface-700 px-5 py-4">
+        <header className="flex items-start justify-between gap-4 border-b border-surface-700 bg-surface-800 px-4 py-3">
           <div>
             <h2 className="text-base font-semibold text-ink-100">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-ink-500">{subtitle}</p>}
@@ -252,14 +255,14 @@ export function Dialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-md px-2 py-1 text-ink-500 hover:bg-surface-800 hover:text-ink-100"
+            className="rounded-full p-1.5 text-ink-500 transition hover:bg-surface-700 hover:text-ink-100"
           >
             ✕
           </button>
         </header>
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
+        <div className="max-h-[70vh] overflow-y-auto px-4 py-4">{children}</div>
         {footer && (
-          <footer className="flex items-center justify-end gap-2 border-t border-surface-700 px-5 py-3">
+          <footer className="flex items-center justify-end gap-2 border-t border-surface-700 bg-surface-800 px-4 py-3">
             {footer}
           </footer>
         )}
@@ -273,7 +276,7 @@ export function Dialog({
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs uppercase tracking-wide text-ink-500">{label}</span>
+      <span className="text-xs text-ink-500">{label}</span>
       {children}
       {hint && <span className="text-[11px] text-ink-500">{hint}</span>}
     </label>
@@ -281,13 +284,13 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 export const inputClass =
-  "w-full rounded-md border border-surface-600 bg-surface-800 px-2.5 py-1.5 text-sm text-ink-100 placeholder:text-ink-500";
+  "w-full rounded-[6px] border border-surface-600 bg-surface-800 px-2.5 py-2 text-sm text-ink-100 shadow-sm placeholder:text-ink-500 transition focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 focus:outline-none";
 
 export function ProgressBar({ ratio }: { ratio: number | null }) {
   if (ratio === null) return null;
   const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-700" title={`${percent}%`}>
+    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-700" title={`${percent}%`}>
       <div className="h-full rounded-full bg-accent-500" style={{ width: `${percent}%` }} />
     </div>
   );

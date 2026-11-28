@@ -1,22 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --color-surface-950: #0b0d11;
-  --color-surface-900: #11141a;
-  --color-surface-800: #181c24;
-  --color-surface-700: #222833;
-  --color-surface-600: #2e3644;
-  --color-ink-100: #eef1f6;
-  --color-ink-300: #a9b3c4;
-  --color-ink-500: #6c7689;
-  --color-accent-400: #7aa2ff;
-  --color-accent-500: #5b8cff;
-  --color-gold-400: #f5c451;
+  /* Adwaita dark. Names stay as they were so components keep working; only the
+     values come from the GNOME palette. */
+  --color-surface-950: #1e1e1e; /* window */
+  --color-surface-900: #242424; /* window */
+  --color-surface-800: #303030; /* view / card */
+  --color-surface-700: #3a3a3a; /* raised control */
+  --color-surface-600: #4b4b4b; /* border */
+  --color-ink-100: #ffffff;
+  --color-ink-300: #d4d3d0;
+  --color-ink-500: #a5a3a1;
+  --color-accent-400: #4a90e6; /* accent hover */
+  --color-accent-500: #3584e4; /* accent */
+  --color-gold-400: #f6d32d;
   /* Semantic colours, so a theme can re-point them instead of every component. */
-  --color-ok: #6ee7b7;
-  --color-warn: #fcd34d;
-  --color-danger: #fca5a5;
-  --color-info: #7dd3fc;
+  --color-ok: #57e389;
+  --color-warn: #f6d32d;
+  --color-danger: #ff7b63;
+  --color-info: #78c8ff;
+
+  --radius-control: 6px;
+  --radius-popover: 12px;
 }
 
 /*
@@ -25,21 +30,21 @@
  * second set of classes.
  */
 [data-theme="light"] {
-  --color-surface-950: #f4f6f9;
-  --color-surface-900: #ffffff;
-  --color-surface-800: #eef1f5;
-  --color-surface-700: #e0e5ec;
-  --color-surface-600: #c8d0da;
-  --color-ink-100: #0e1218;
-  --color-ink-300: #3a4351;
-  --color-ink-500: #66707f;
-  --color-accent-400: #2d63cf;
-  --color-accent-500: #2d63cf;
-  --color-gold-400: #a86a10;
-  --color-ok: #047857;
-  --color-warn: #b45309;
-  --color-danger: #b91c1c;
-  --color-info: #0369a1;
+  --color-surface-950: #ebebeb; /* window */
+  --color-surface-900: #fafafa; /* window */
+  --color-surface-800: #ffffff; /* view / card */
+  --color-surface-700: #f0efed; /* raised control */
+  --color-surface-600: #d6d5d2; /* border */
+  --color-ink-100: #000000;
+  --color-ink-300: #3d3d3d;
+  --color-ink-500: #6e6d6a;
+  --color-accent-400: #1c71d8;
+  --color-accent-500: #3584e4;
+  --color-gold-400: #b58500;
+  --color-ok: #1b855e;
+  --color-warn: #9a6a00;
+  --color-danger: #c01c28;
+  --color-info: #1c71d8;
 }
 
 @layer base {
@@ -61,6 +66,7 @@
 
   body {
     margin: 0;
+    font-family: "Adwaita Sans", Cantarell, Inter, system-ui, sans-serif;
     background-color: var(--color-surface-950);
     color: var(--color-ink-100);
     font-family:
@@ -68,6 +74,26 @@
       sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* libadwaita's slider: a thin trough with a round white handle. */
+  .slider {
+    background: var(--color-surface-600);
+  }
+
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    height: 1.25rem;
+    width: 1.25rem;
+    border-radius: 9999px;
+    background: var(--color-ink-100);
+    border: 1px solid var(--color-surface-600);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  }
+
+  .slider:focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 3px;
   }
 
   /* A native select ignores background colours on WebKit, so it is redrawn. */

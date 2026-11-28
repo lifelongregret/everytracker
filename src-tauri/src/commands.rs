@@ -732,6 +732,7 @@ async fn pick_open(
 #[serde(rename_all = "camelCase")]
 pub struct SteamSettings {
     pub steam_id: Option<String>,
+    pub has_key: bool,
 }
 
 #[tauri::command]
@@ -739,6 +740,7 @@ pub fn steam_settings(state: State<'_, AppState>) -> Result<SteamSettings> {
     let steam_id = state.with_connection(library_import::remembered_steam_id)?;
     Ok(SteamSettings {
         steam_id: steam_id.filter(|id| !id.trim().is_empty()),
+        has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
     })
 }
 
@@ -766,15 +768,46 @@ pub async fn steam_sign_in(
 
     Ok(SteamSettings {
         steam_id: Some(identity.steam_id),
+        has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
     })
 }
 
-/// Imports the Steam games installed on this machine. No key, no network.
+/// Imports a Steam library: everything owned when a Web API key is available,
+/// otherwise what is installed on this machine.
+///
+/// Steam has no OAuth equivalent for the owned-games endpoint, so the full list
+/// is not reachable from a sign-in alone. The fallback is honest about it in the
+/// report's source name.
 #[tauri::command]
-pub fn steam_local_import(state: State<'_, AppState>) -> Result<LibraryImportReport> {
-    let games = steam_auth::installed_games();
+pub fn steam_import(
+    state: State<'_, AppState>,
+    key: Option<String>,
+) -> Result<LibraryImportReport> {
+    if let Some(key) = key
+        .map(|key| key.trim().to_string())
+        .filter(|key| !key.is_empty())
+    {
+        metadata::set_key(library_import::STEAM_KEY_NAME, &key)?;
+    }
+
+    let steam_id = state.with_connection(library_import::remembered_steam_id)?;
+
     state.with_connection(|connection| {
-        library_import::import_local_steam(connection, &state.paths, games)
+        if let (Some(api_key), Some(steam_id)) = (
+            metadata::get_key(library_import::STEAM_KEY_NAME)?,
+            steam_id.filter(|id| !id.trim().is_empty()),
+        ) {
+            return library_import::import_steam(
+                connection,
+                &state.paths,
+                http()?,
+                &api_key,
+                &steam_id,
+                true,
+            );
+        }
+
+        library_import::import_local_steam(connection, &state.paths, steam_auth::installed_games())
     })
 }
 

@@ -475,7 +475,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
           )}
 
           <section>
-            <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Rating</h3>
+            <h3 className="mb-2 text-xs text-ink-500">Rating</h3>
             <div className="flex flex-wrap items-center gap-1.5">
               {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => {
                 const active = form.rating === value;
@@ -580,7 +580,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
 
           {fields.length > 0 && (
             <section>
-              <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Your fields</h3>
+              <h3 className="mb-2 text-xs text-ink-500">Your fields</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
                   <Field key={field.key} label={field.unit ? `${field.label} (${field.unit})` : field.label}>
@@ -637,7 +637,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
 
           {entry.mediaType === "show" && (
             <section>
-              <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Seasons</h3>
+              <h3 className="mb-2 text-xs text-ink-500">Seasons</h3>
               <ShowsEditor
                 entryId={entry.id}
                 onError={onError}
