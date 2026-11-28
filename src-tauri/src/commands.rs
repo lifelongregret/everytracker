@@ -843,14 +843,35 @@ pub async fn steam_web_sign_in(
                 }
             }
 
+            // Some webviews scope their cookie query narrowly; the whole jar is
+            // the safety net, filtered by domain in `session_header`.
+            if let Ok(cookies) = handle.cookies() {
+                jar.extend(cookies.into_iter().map(|cookie| {
+                    (
+                        cookie.name().to_string(),
+                        cookie.value().to_string(),
+                        cookie.domain().unwrap_or_default().to_string(),
+                    )
+                }));
+            }
+
             if let Some(header) = steam_session::session_header(&jar) {
                 seen_cookie = true;
 
                 // Presence is not proof: a stale cookie looks exactly like a
                 // fresh one. Steam has to answer a library request with it.
-                if steam_session::verify_session(&header).is_ok() {
-                    return Some(header);
+                match steam_session::verify_session(&header) {
+                    Ok(()) => return Some(header),
+                    Err(error) => {
+                        tracing::debug!(
+                            cookies = jar.len(),
+                            %error,
+                            "steam sign-in: session not accepted yet"
+                        );
+                    }
                 }
+            } else {
+                tracing::debug!(cookies = jar.len(), "steam sign-in: no login cookie yet");
             }
 
             // Closing the window is how a user cancels.

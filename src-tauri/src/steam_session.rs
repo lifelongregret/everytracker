@@ -40,6 +40,7 @@ pub fn steam_id_from_session(header: &str) -> Option<String> {
 }
 
 pub fn session_header(cookies: &[(String, String, String)]) -> Option<String> {
+    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
     let mut wanted = Vec::new();
     let mut logged_in = false;
 
@@ -48,6 +49,11 @@ pub fn session_header(cookies: &[(String, String, String)]) -> Option<String> {
             continue;
         }
         if !(domain.contains("steampowered.com") || domain.contains("steamcommunity.com")) {
+            continue;
+        }
+        // Both scopes carry a steamLoginSecure; sending it twice lets the server
+        // pick the stale one.
+        if !seen.insert(name.as_str()) {
             continue;
         }
         if name == "steamLoginSecure" {
@@ -374,12 +380,23 @@ pub fn owned_games(
 
 /// Fetches one small page with the session; `Ok` means Steam accepted it.
 pub fn verify_session(cookie: &str) -> Result<()> {
-    let steam_id = steam_id_from_session(cookie);
-    let url = match &steam_id {
-        Some(id) => format!("https://steamcommunity.com/profiles/{id}/games?tab=all&xml=1"),
-        None => "https://store.steampowered.com/dynamicstore/userdata/".to_string(),
-    };
-    get_text(&url, cookie).map(|_| ())
+    let mut last = None;
+
+    if let Some(id) = steam_id_from_session(cookie) {
+        let url = format!("https://steamcommunity.com/profiles/{id}/games?tab=all&xml=1");
+        match get_text(&url, cookie) {
+            Ok(_) => return Ok(()),
+            Err(error) => last = Some(error),
+        }
+    }
+
+    match get_text(
+        "https://store.steampowered.com/dynamicstore/userdata/",
+        cookie,
+    ) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(last.unwrap_or(error)),
+    }
 }
 
 /// How long a sign-in window is allowed to sit there.

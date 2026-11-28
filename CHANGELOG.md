@@ -8,6 +8,20 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.5] - 2026-11-29
+
+### Fixed
+
+- **Sign-in could hang with the Steam window sitting there signed in.** Three causes addressed:
+  verification only tried the community XML (a private profile made that fail even though the store
+  answered), both cookie scopes set `steamLoginSecure` so two were sent and the server could pick the
+  stale one, and the cookie query was narrow enough that some webviews returned nothing. It now tries
+  both library endpoints, sends one cookie per name, and merges the whole jar as a fallback.
+- Debug logging names what the poll sees (`cookies=N`, and why a session was not accepted) so a stuck
+  sign-in can be diagnosed with `RUST_LOG=everytracker_lib=debug`.
+
+## [1.7.4] - 2026-11-29
+
 ## [1.7.4] - 2026-11-29
 
 ### Fixed
