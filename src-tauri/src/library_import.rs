@@ -76,7 +76,7 @@ struct SteamGame {
 }
 
 /// The whole owned library, which needs Steam's free publisher key.
-fn steam_games(http: &dyn Http, key: &str, steam_id: &str) -> Result<Vec<StoreGame>> {
+pub fn steam_games(http: &dyn Http, key: &str, steam_id: &str) -> Result<Vec<StoreGame>> {
     let url = format!(
         "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key={}&steamid={}&include_appinfo=1&include_played_free_games=1&format=json",
         urlencoding::encode(key),
@@ -251,6 +251,10 @@ pub fn write_store_games(
         }
 
         report.added += 1;
+
+        if report.added.is_multiple_of(25) {
+            tracing::info!(added = report.added, "steam import: entries written");
+        }
     }
 
     Ok(report)

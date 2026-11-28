@@ -8,6 +8,23 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.12] - 2026-11-29
+
+### Fixed
+
+- **The import held the database lock while it fetched.** All the network work ran inside the
+  connection guard, so every other command blocked for minutes. Fetching now happens with no lock
+  held, and only the writes take it.
+- **A leftover sign-in window is closed when an import starts**, so a live webview and its poll
+  thread are not running underneath hundreds of requests.
+
+### Added
+
+- **Progress in the log**: names are reported every 25 resolved and every 25 entries written, so a
+  crash shows which phase died even when it leaves no panic file.
+
+## [1.7.11] - 2026-11-29
+
 ## [1.7.11] - 2026-11-29
 
 ### Fixed

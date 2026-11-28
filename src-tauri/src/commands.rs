@@ -1018,6 +1018,12 @@ pub async fn steam_import(
 
         let state = app.state::<AppState>();
 
+        // A leftover sign-in window means a live webview and a poll thread while
+        // hundreds of requests run; nothing there is needed once signed in.
+        if let Some(window) = app.get_webview_window("steam-login") {
+            let _ = window.close();
+        }
+
         if let Some(key) = key
             .map(|key| key.trim().to_string())
             .filter(|key| !key.is_empty())
@@ -1026,47 +1032,51 @@ pub async fn steam_import(
         }
 
         let steam_id = state.with_connection(library_import::remembered_steam_id)?;
+        let session = steam_session::load_session()?;
+        let api_key = metadata::get_key(library_import::STEAM_KEY_NAME)?;
 
-        state.with_connection(|connection| {
-            // A signed-in web session is the keyless route and covers the whole
-            // account, so it wins over everything else.
-            if let Some(cookie) = steam_session::load_session()? {
-                let cache = state.paths.data_dir().join("steam_applist.json");
-                let (games, persona) =
-                    steam_session::owned_games(http()?, &cookie, steam_id.as_deref(), &cache)?;
+        // Network work happens with no database lock held: a slow provider must
+        // not freeze every other command for minutes.
+        if let Some(jar) = session {
+            let cache = state.paths.data_dir().join("steam_applist.json");
+            let (games, persona) =
+                steam_session::owned_games(http()?, &jar, steam_id.as_deref(), &cache)?;
 
+            return state.with_connection(|connection| {
                 // The account's display name, so two accounts are tellable apart.
                 library_import::remember_steam_persona(connection, persona.as_deref())?;
 
-                return library_import::write_store_games(
+                library_import::write_store_games(
                     connection,
                     &state.paths,
                     Some(http()?),
                     games,
                     true,
                     library_import::LibraryImportReport::new("Steam"),
-                );
-            }
+                )
+            });
+        }
 
-            if let (Some(api_key), Some(steam_id)) = (
-                metadata::get_key(library_import::STEAM_KEY_NAME)?,
-                steam_id.filter(|id| !id.trim().is_empty()),
-            ) {
-                return library_import::import_steam(
+        if let (Some(api_key), Some(steam_id)) =
+            (api_key, steam_id.filter(|id| !id.trim().is_empty()))
+        {
+            let games = library_import::steam_games(http()?, &api_key, &steam_id)?;
+
+            return state.with_connection(|connection| {
+                library_import::write_store_games(
                     connection,
                     &state.paths,
-                    http()?,
-                    &api_key,
-                    &steam_id,
+                    Some(http()?),
+                    games,
                     true,
-                );
-            }
+                    library_import::LibraryImportReport::new("Steam"),
+                )
+            });
+        }
 
-            library_import::import_local_steam(
-                connection,
-                &state.paths,
-                steam_auth::installed_games(),
-            )
+        let installed = steam_auth::installed_games();
+        state.with_connection(|connection| {
+            library_import::import_local_steam(connection, &state.paths, installed)
         })
     })
     .await

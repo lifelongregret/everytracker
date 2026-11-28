@@ -312,6 +312,10 @@ pub fn names_for_ids(ids: &[i64], cache: &Path) -> Result<HashMap<i64, String>> 
                     && !name.trim().is_empty()
                 {
                     results.insert(id, name.to_string());
+
+                    if results.len().is_multiple_of(25) {
+                        tracing::info!(resolved = results.len(), "steam import: names so far");
+                    }
                 }
             }
         }));
@@ -320,6 +324,12 @@ pub fn names_for_ids(ids: &[i64], cache: &Path) -> Result<HashMap<i64, String>> 
     for handle in handles {
         let _ = handle.join();
     }
+
+    tracing::info!(
+        fetched = results.lock().map(|map| map.len()).unwrap_or(0),
+        total = ids.len(),
+        "steam import: names resolved"
+    );
 
     if let Ok(fetched) = results.lock() {
         names.extend(fetched.iter().map(|(id, name)| (*id, name.clone())));
