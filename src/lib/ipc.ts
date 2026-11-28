@@ -40,6 +40,12 @@ export const api = {
 
   entryCounts: () => invoke<EntryCounts>("entry_counts"),
 
+  // Covers
+  setCover: (entryId: number, sourcePath: string) =>
+    invoke<Entry>("set_cover", { entryId, sourcePath }),
+
+  clearCover: (entryId: number) => invoke<Entry>("clear_cover", { entryId }),
+
   // Tags
   listTags: () => invoke<TagCount[]>("list_tags"),
 

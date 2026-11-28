@@ -51,6 +51,7 @@ impl AppState {
 pub struct AppStatus {
     pub app_version: String,
     pub db_path: String,
+    pub covers_dir: String,
     pub schema_version: i64,
     pub supported_schema_version: i64,
     pub entry_count: i64,
@@ -63,6 +64,7 @@ pub fn app_status(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<A
         Ok(AppStatus {
             app_version: app.package_info().version.to_string(),
             db_path: state.paths.db_file().display().to_string(),
+            covers_dir: state.paths.covers_dir().display().to_string(),
             schema_version: db::schema_version(connection)?,
             supported_schema_version: db::migrations::supported_version(),
             entry_count: db::entries::counts(connection)?.total,
@@ -105,6 +107,23 @@ pub fn restore_entry(state: State<'_, AppState>, id: i64) -> Result<()> {
 #[tauri::command]
 pub fn purge_entry(state: State<'_, AppState>, id: i64) -> Result<()> {
     state.with_connection(|connection| db::entries::hard_delete(connection, id))
+}
+
+#[tauri::command]
+pub fn set_cover(state: State<'_, AppState>, entry_id: i64, source_path: String) -> Result<Entry> {
+    state.with_connection(|connection| {
+        crate::covers::import_file(
+            connection,
+            &state.paths,
+            entry_id,
+            std::path::Path::new(&source_path),
+        )
+    })
+}
+
+#[tauri::command]
+pub fn clear_cover(state: State<'_, AppState>, entry_id: i64) -> Result<Entry> {
+    state.with_connection(|connection| crate::covers::remove(connection, &state.paths, entry_id))
 }
 
 #[tauri::command]

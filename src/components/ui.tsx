@@ -1,0 +1,273 @@
+import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
+import type { Grade, MediaType, ShowCategory } from "../lib/types";
+
+/* ------------------------------------------------------------------ button */
+
+type ButtonVariant = "primary" | "ghost" | "danger";
+
+export function Button({
+  children,
+  onClick,
+  type = "button",
+  variant = "ghost",
+  disabled,
+  title,
+  className = "",
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  type?: "button" | "submit";
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  title?: string;
+  className?: string;
+}) {
+  const styles: Record<ButtonVariant, string> = {
+    primary: "bg-accent-500 text-white hover:bg-accent-500/90",
+    ghost: "border border-surface-600 text-ink-100 hover:border-surface-600/80 hover:bg-surface-800",
+    danger: "border border-red-500/40 text-red-300 hover:bg-red-500/10",
+  };
+
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ---------------------------------------------------------------- dropdown */
+
+export interface Option<T extends string> {
+  value: T;
+  label: string;
+}
+
+/**
+ * A native select, styled. Native wins over a custom menu here: it is keyboard
+ * and screen-reader correct for free, and it already behaves like a dropdown
+ * on every platform.
+ */
+export function Dropdown<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  width = "auto",
+}: {
+  value: T;
+  options: Option<T>[];
+  onChange: (value: T) => void;
+  label: string;
+  width?: string;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-ink-500">
+      <span className="sr-only">{label}</span>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+        style={{ width }}
+        className="cursor-pointer rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/* ------------------------------------------------------------------ badges */
+
+/** Score badge: `8/10`, a bare star for 10, a muted dash when unrated. */
+export function ScoreBadge({ rating }: { rating: number | null }) {
+  const unrated = rating === null || rating === undefined;
+  const perfect = rating === 10;
+
+  return (
+    <span
+      title={unrated ? "Not rated" : `${rating} out of 10`}
+      className={`inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-xs font-semibold tabular-nums backdrop-blur-sm ${
+        unrated
+          ? "bg-black/50 text-ink-100/40"
+          : perfect
+            ? "bg-black/60 text-gold-400"
+            : "bg-black/60 text-ink-100"
+      }`}
+    >
+      {unrated ? "—" : perfect ? "★" : `${rating}/10`}
+    </span>
+  );
+}
+
+const GRADE_STYLES: Record<Grade, string> = {
+  S: "text-gold-400",
+  A: "text-emerald-300",
+  B: "text-sky-300",
+  C: "text-amber-300",
+  F: "text-red-300",
+};
+
+export function GradeBadge({ grade }: { grade: Grade | null }) {
+  return (
+    <span
+      title={grade ? `Grade ${grade}` : "Not graded"}
+      className={`inline-flex h-6 w-6 items-center justify-center rounded-md bg-black/60 text-xs font-bold backdrop-blur-sm ${
+        grade ? GRADE_STYLES[grade] : "text-ink-100/40"
+      }`}
+    >
+      {grade ?? "—"}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------- icons */
+
+/**
+ * One glyph per media type. Anime and TV share the `show` type but must stay
+ * distinguishable on a mixed grid, so they get different marks.
+ */
+export function MediaIcon({
+  mediaType,
+  category,
+  className = "h-4 w-4",
+}: {
+  mediaType: MediaType;
+  category?: ShowCategory | null;
+  className?: string;
+}) {
+  const common = { className, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+
+  switch (mediaType) {
+    case "game":
+      return (
+        <svg {...common}>
+          <path d="M7 8h10a4 4 0 0 1 3.9 4.9l-.6 3A2.5 2.5 0 0 1 17.9 18l-1.4-.7a2 2 0 0 0-1.8 0l-1 .5a2 2 0 0 1-1.8 0l-1-.5a2 2 0 0 0-1.8 0L7.7 18a2.5 2.5 0 0 1-2.4-2.1l-.6-3A4 4 0 0 1 7 8Z" />
+          <path d="M8 11v3M6.5 12.5h3M15.5 11.5h.01M17 13.5h.01" />
+        </svg>
+      );
+    case "book":
+      return (
+        <svg {...common}>
+          <path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5Z" />
+          <path d="M5 20.5V5.5" />
+        </svg>
+      );
+    case "movie":
+      return (
+        <svg {...common}>
+          <rect x="3" y="6" width="18" height="12" rx="2" />
+          <path d="M7 6v12M17 6v12M3 10h4M3 14h4M17 10h4M17 14h4" />
+        </svg>
+      );
+    case "show":
+      return category === "anime" ? (
+        <svg {...common}>
+          <path d="M12 4.5 13.6 9l4.4 1.6-4.4 1.6L12 16.7l-1.6-4.5L6 10.6 10.4 9Z" />
+          <path d="M17.5 16.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z" />
+        </svg>
+      ) : (
+        <svg {...common}>
+          <rect x="3" y="6" width="18" height="11" rx="2" />
+          <path d="M9 17v3M15 17v3M7 20h10" />
+        </svg>
+      );
+  }
+}
+
+/* ------------------------------------------------------------------ dialog */
+
+export function Dialog({
+  title,
+  subtitle,
+  children,
+  footer,
+  onClose,
+  wide,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  onClose: () => void;
+  wide?: boolean;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    panel.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-6">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        ref={panel}
+        className={`mt-8 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} rounded-xl border border-surface-700 bg-surface-900 shadow-2xl`}
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-surface-700 px-5 py-4">
+          <div>
+            <h2 className="text-base font-semibold text-ink-100">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-ink-500">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-md px-2 py-1 text-ink-500 hover:bg-surface-800 hover:text-ink-100"
+          >
+            ✕
+          </button>
+        </header>
+        <div className="max-h-[70vh] overflow-y-auto px-5 py-4">{children}</div>
+        {footer && (
+          <footer className="flex items-center justify-end gap-2 border-t border-surface-700 px-5 py-3">
+            {footer}
+          </footer>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------- form bits */
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="text-xs uppercase tracking-wide text-ink-500">{label}</span>
+      {children}
+      {hint && <span className="text-[11px] text-ink-500">{hint}</span>}
+    </label>
+  );
+}
+
+export const inputClass =
+  "w-full rounded-md border border-surface-600 bg-surface-800 px-2.5 py-1.5 text-sm text-ink-100 placeholder:text-ink-500";
+
+export function ProgressBar({ ratio }: { ratio: number | null }) {
+  if (ratio === null) return null;
+  const percent = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-700" title={`${percent}%`}>
+      <div className="h-full rounded-full bg-accent-500" style={{ width: `${percent}%` }} />
+    </div>
+  );
+}

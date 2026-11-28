@@ -8,6 +8,46 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
+The app is usable: a real Library, a full entry editor, shows with seasons, covers, tags and
+credits. This release folds in the whole 0.1 line (browsing, editing, shows, grades and summary).
+
+### Added
+
+- **Three-tab shell** — Tier List · Library · Credits, with Library as the default, plus a settings
+  dialog. Tier List is a placeholder until v0.2.0.
+- **Library** with grid and list views. Grid cards show score top-left (`8/10`, a bare ★ for 10, a
+  muted dash when unrated), grade top-right, a media-type icon bottom-right (anime and TV get
+  different marks) and `Title (Year)` underneath so remakes stay distinguishable.
+- **List view** with Name · Type · Added · Completed · Score columns and sortable headers; dates
+  render as `12 Mar 2026`.
+- **Compact toolbar** of dropdowns: media type, show category (only for shows), status, grade, tag,
+  sort field, sort direction, and the grid/list toggle. Nothing clutters until it is needed.
+- **Summary strip** that follows the current filters: totals, finished, unfinished, dropped and the
+  S/A/B/C/F spread.
+- **Entry editor** with per-type status, a 1–10 rating control (click the active value to clear it),
+  progress with unit and total, optional started/finished dates, notes, tags, and credits.
+- **Shows**: add a season with placeholder episodes, append episodes, tick individual episodes or a
+  whole season, rename nothing yet but set season status, and remove a season. The show's status
+  rolls up automatically (any season dropped → dropped, all watched → watched).
+- **Covers**: pick any image file; it is decoded, scaled to a 900px longest edge, re-encoded as
+  JPEG, named by the SHA-1 of its bytes (so duplicates share one file) and served through the asset
+  protocol. Replacing or removing deletes the old file only when nothing else uses it.
+- **Credits tab** with the GPL-3.0 notice, copyright, source link and a provider policy section that
+  lists only enabled providers — currently none.
+- **Settings**: database path (copyable), schema version, entry count, integrity result, version,
+  and a trash list with restore.
+- Empty states, toasts for errors and confirmations, Escape closes dialogs.
+
+### Changed
+
+- Deleting an entry moves it to the trash and it can be restored from Settings, so nothing is lost
+  before the full export and backup work lands in v0.3.0.
+- Backend errors surface with their code (`a title is required (validation)`) instead of a bare
+  message.
+- 74 Rust tests and 31 frontend tests.
+
 ## [0.0.3] - 2026-11-28
 
 The backend is now complete and reachable from the frontend: every repository has a typed command.

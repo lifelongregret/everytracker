@@ -7,6 +7,7 @@
 //!   * `error`     the only error type crossing IPC
 
 pub mod commands;
+pub mod covers;
 pub mod db;
 pub mod error;
 pub mod paths;
@@ -42,6 +43,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -86,6 +88,8 @@ pub fn run() {
             commands::set_episode_watched,
             commands::set_season_watched,
             commands::rename_episode,
+            commands::set_cover,
+            commands::clear_cover,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

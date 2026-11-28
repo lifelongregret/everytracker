@@ -1,7 +1,7 @@
 {
   "name": "everytracker",
   "private": true,
-  "version": "0.0.3",
+  "version": "0.1.0",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-opener": "^2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

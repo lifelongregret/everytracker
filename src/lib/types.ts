@@ -127,7 +127,7 @@ export interface EntryFilter {
   mediaType?: MediaType | null;
   category?: ShowCategory | null;
   status?: EntryStatus | null;
-  grade?: Grade | null;
+  grade?: Grade | "none" | null;
   tag?: string | null;
   search?: string | null;
   includeDeleted?: boolean | null;
@@ -174,6 +174,8 @@ export interface EntryCounts {
 export interface AppStatus {
   appVersion: string;
   dbPath: string;
+  /** Absolute path of the covers directory, for building asset URLs. */
+  coversDir: string;
   schemaVersion: number;
   supportedSchemaVersion: number;
   entryCount: number;

@@ -1,285 +1,265 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatGrade, formatScore, formatTitleWithYear } from "./lib/format";
+import { Button, Dialog } from "./components/ui";
+import { describeError } from "./lib/errors";
+import { formatTitleWithYear } from "./lib/format";
 import { api } from "./lib/ipc";
-import { runIpcSmokeTest } from "./lib/smoke";
-import type { SmokeStep } from "./lib/smoke";
-import { DEFAULT_STATUS, MEDIA_TYPES } from "./lib/types";
-import type { AppStatus, Entry, MediaType } from "./lib/types";
+import { EntryEditor } from "./features/entry/EntryEditor";
+import { LibraryView } from "./features/library/LibraryView";
+import { CreditsView } from "./features/credits/CreditsView";
+import type { AppStatus, Entry } from "./lib/types";
 
-function describeError(error: unknown): string {
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const { code, message } = error as { code?: string; message: string };
-    return code ? `${message} (${code})` : message;
-  }
-  return typeof error === "string" ? error : JSON.stringify(error);
+type Tab = "tierlist" | "library" | "credits";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "tierlist", label: "Tier List" },
+  { id: "library", label: "Library" },
+  { id: "credits", label: "Credits" },
+];
+
+interface Toast {
+  id: number;
+  message: string;
+  tone: "info" | "error";
 }
 
-/**
- * Scaffolding screen for the 0.0 line.
- *
- * Its only job is to prove the shell, the database and the IPC layer work
- * end to end. It is replaced by the Library in v0.1.0.
- */
 export default function App() {
+  const [tab, setTab] = useState<Tab>("library");
   const [status, setStatus] = useState<AppStatus | null>(null);
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [editor, setEditor] = useState<{ open: boolean; entryId: number | null }>({
+    open: false,
+    entryId: null,
+  });
+  const [settings, setSettings] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const [title, setTitle] = useState("");
-  const [mediaType, setMediaType] = useState<MediaType>("game");
-  const [releaseYear, setReleaseYear] = useState("");
-  const [smoke, setSmoke] = useState<SmokeStep[] | null>(null);
+  const notify = useCallback((message: string, tone: Toast["tone"] = "info") => {
+    const id = Date.now() + Math.random();
+    setToasts((previous) => [...previous, { id, message, tone }]);
+    setTimeout(() => setToasts((previous) => previous.filter((toast) => toast.id !== id)), 4000);
+  }, []);
 
-  const refresh = useCallback(async () => {
+  const reportError = useCallback(
+    (message: string) => {
+      notify(describeError(message), "error");
+    },
+    [notify],
+  );
+
+  const refreshStatus = useCallback(async () => {
     try {
-      const [nextStatus, nextEntries] = await Promise.all([
-        api.appStatus(),
-        api.listEntries({ includeDeleted: true, sort: "title" }),
-      ]);
-      setStatus(nextStatus);
-      setEntries(nextEntries);
-      setError(null);
+      setStatus(await api.appStatus());
     } catch (cause) {
-      setError(describeError(cause));
+      notify(describeError(cause), "error");
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  const onSaved = useCallback(() => {
+    setVersion((value) => value + 1);
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex items-center gap-1 border-b border-surface-800 px-3 py-2">
+        <nav className="flex flex-1 items-center justify-center gap-1" aria-label="Main">
+          {TABS.map(({ id, label }) => {
+            const centred = id === "library";
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                aria-current={tab === id ? "page" : undefined}
+                className={`rounded-md px-4 py-1.5 text-sm transition ${
+                  tab === id
+                    ? "bg-surface-800 text-ink-100"
+                    : "text-ink-500 hover:bg-surface-800/60 hover:text-ink-100"
+                } ${centred ? "order-2" : id === "tierlist" ? "order-1" : "order-3"}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+        <button
+          type="button"
+          onClick={() => setSettings(true)}
+          aria-label="Settings"
+          title="Settings"
+          className="rounded-md px-2.5 py-1.5 text-ink-500 hover:bg-surface-800 hover:text-ink-100"
+        >
+          ⚙
+        </button>
+      </header>
+
+      <main className="min-h-0 flex-1 overflow-hidden">
+        {tab === "library" && (
+          <LibraryView
+            version={version}
+            coversDir={status?.coversDir ?? null}
+            onError={reportError}
+            onCreate={() => setEditor({ open: true, entryId: null })}
+            onOpenEntry={(entry) => setEditor({ open: true, entryId: entry.id })}
+          />
+        )}
+
+        {tab === "tierlist" && (
+          <div className="mx-auto max-w-lg px-6 py-24 text-center">
+            <h2 className="text-lg font-medium text-ink-100">Tier list</h2>
+            <p className="mt-2 text-sm text-ink-500">
+              The grade and score boards arrive in v0.2.0. Your ratings already carry the grades they
+              will be grouped by.
+            </p>
+          </div>
+        )}
+
+        {tab === "credits" && <CreditsView version={status?.appVersion ?? "0.0.0"} />}
+      </main>
+
+      {editor.open && (
+        <EntryEditor
+          entryId={editor.entryId}
+          coversDir={status?.coversDir ?? null}
+          onClose={() => setEditor({ open: false, entryId: null })}
+          onSaved={onSaved}
+          onError={reportError}
+        />
+      )}
+
+      {settings && (
+        <SettingsDialog
+          status={status}
+          onClose={() => setSettings(false)}
+          onCopied={() => notify("Database path copied")}
+          onRestored={() => {
+            onSaved();
+            notify("Entry restored");
+          }}
+        />
+      )}
+
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex flex-col gap-2">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            role="status"
+            className={`pointer-events-auto max-w-sm rounded-lg border px-3 py-2 text-sm shadow-lg ${
+              toast.tone === "error"
+                ? "border-red-500/40 bg-red-950/90 text-red-100"
+                : "border-surface-600 bg-surface-800/95 text-ink-100"
+            }`}
+          >
+            {toast.message}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SettingsDialog({
+  status,
+  onClose,
+  onCopied,
+  onRestored,
+}: {
+  status: AppStatus | null;
+  onClose: () => void;
+  onCopied: () => void;
+  onRestored: () => void;
+}) {
+  const [trash, setTrash] = useState<Entry[]>([]);
+
+  const loadTrash = useCallback(async () => {
+    try {
+      const all = await api.listEntries({ includeDeleted: true, sort: "title" });
+      setTrash(all.filter((entry) => entry.deletedAt !== null));
+    } catch {
+      setTrash([]);
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
-    try {
-      await action();
-      await refresh();
-    } catch (cause) {
-      setError(describeError(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleAdd(event: React.FormEvent) {
-    event.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) {
-      setError("A title is required.");
-      return;
-    }
-
-    const year = releaseYear.trim() === "" ? null : Number(releaseYear);
-    if (year !== null && (!Number.isInteger(year) || year < 1000 || year > 2999)) {
-      setError("Release year must be a four digit number.");
-      return;
-    }
-
-    await run(async () => {
-      await api.createEntry({
-        mediaType,
-        title: trimmed,
-        releaseYear: year,
-        status: DEFAULT_STATUS[mediaType],
-      });
-      setTitle("");
-      setReleaseYear("");
-    });
-  }
+    void loadTrash();
+  }, [loadTrash]);
 
   return (
-    <main className="mx-auto flex min-h-full max-w-4xl flex-col gap-6 px-6 py-10">
-      <header className="flex items-baseline justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">EveryTracker</h1>
-          <p className="mt-1 text-sm text-ink-500">
-            Games, books, movies and shows — in one local library.
-          </p>
-        </div>
-        <span className="rounded-full border border-surface-600 px-3 py-1 text-xs text-ink-300">
-          v{status?.appVersion ?? "0.0.0"}
-        </span>
-      </header>
+    <Dialog
+      title="Settings"
+      subtitle="Data and diagnostics. Import, export, backups and the trash arrive in v0.3.0."
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Close</Button>}
+    >
+      <dl className="grid grid-cols-[max-content_1fr] items-baseline gap-x-6 gap-y-3 text-sm">
+        <dt className="text-ink-500">Database</dt>
+        <dd className="break-all font-mono text-xs leading-5 text-ink-300">
+          {status?.dbPath ?? "—"}
+        </dd>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+        <dt className="text-ink-500">Schema</dt>
+        <dd className="text-ink-300">
+          v{status?.schemaVersion ?? "—"} <span className="text-ink-500">(supported v{status?.supportedSchemaVersion ?? "—"})</span>
+        </dd>
+
+        <dt className="text-ink-500">Entries</dt>
+        <dd className="text-ink-300">{status?.entryCount ?? "—"}</dd>
+
+        <dt className="text-ink-500">Integrity</dt>
+        <dd className={status?.integrity === "ok" ? "text-emerald-300" : "text-amber-300"}>
+          {status?.integrity ?? "—"}
+        </dd>
+
+        <dt className="text-ink-500">Version</dt>
+        <dd className="text-ink-300">{status?.appVersion ?? "—"}</dd>
+      </dl>
+
+      <div className="mt-5">
+        <Button
+          onClick={() => {
+            if (!status) return;
+            void navigator.clipboard.writeText(status.dbPath).then(onCopied);
+          }}
         >
-          {error}
-        </div>
-      )}
+          Copy database path
+        </Button>
+      </div>
 
-      <section className="rounded-xl border border-surface-700 bg-surface-900 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-300">Database</h2>
-        <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-          <dt className="text-ink-500">File</dt>
-          <dd className="break-all font-mono text-xs leading-5 text-ink-300">
-            {status?.dbPath ?? "—"}
-          </dd>
-          <dt className="text-ink-500">Schema</dt>
-          <dd>
-            {status ? (
-              <>
-                v{status.schemaVersion}
-                <span className="text-ink-500"> / supported v{status.supportedSchemaVersion}</span>
-              </>
-            ) : (
-              "—"
-            )}
-          </dd>
-          <dt className="text-ink-500">Entries</dt>
-          <dd>{status?.entryCount ?? "—"}</dd>
-          <dt className="text-ink-500">Integrity</dt>
-          <dd>{status?.integrity ?? "—"}</dd>
-        </dl>
-      </section>
-
-      <section className="rounded-xl border border-surface-700 bg-surface-900 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-300">Add entry</h2>
-        <form onSubmit={handleAdd} className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="flex min-w-56 flex-1 flex-col gap-1 text-xs text-ink-500">
-            Title
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Dune"
-              className="rounded-md border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-ink-100 placeholder:text-ink-500"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-500">
-            Type
-            <select
-              value={mediaType}
-              onChange={(event) => setMediaType(event.target.value as MediaType)}
-              className="rounded-md border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-ink-100"
-            >
-              {MEDIA_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex w-28 flex-col gap-1 text-xs text-ink-500">
-            Year
-            <input
-              value={releaseYear}
-              onChange={(event) => setReleaseYear(event.target.value)}
-              inputMode="numeric"
-              placeholder="2021"
-              className="rounded-md border border-surface-600 bg-surface-800 px-3 py-2 text-sm text-ink-100 placeholder:text-ink-500"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-md bg-accent-500 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            Add
-          </button>
-        </form>
-      </section>
-
-      <section className="rounded-xl border border-surface-700 bg-surface-900 p-5">
-        <h2 className="flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wider text-ink-300">
-          Entries ({entries.filter((entry) => !entry.deletedAt).length})
-          {entries.some((entry) => entry.deletedAt) && (
-            <span className="text-xs font-normal normal-case tracking-normal text-ink-500">
-              {entries.filter((entry) => entry.deletedAt).length} in trash
-            </span>
-          )}
-        </h2>
-        {entries.length === 0 ? (
-          <p className="mt-4 text-sm text-ink-500">Nothing here yet. Add your first entry above.</p>
+      <section className="mt-6">
+        <h3 className="text-xs uppercase tracking-wide text-ink-500">
+          Trash {trash.length > 0 && <span className="text-ink-300">({trash.length})</span>}
+        </h3>
+        {trash.length === 0 ? (
+          <p className="mt-2 text-sm text-ink-500">Nothing deleted.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-surface-700">
-            {entries.map((entry) => (
-              <li
-                key={entry.id}
-                className={`flex items-center gap-3 py-2 text-sm ${
-                  entry.deletedAt ? "opacity-40" : ""
-                }`}
-              >
-                <span className="min-w-0 flex-1 truncate">
+          <ul className="mt-2 divide-y divide-surface-800">
+            {trash.map((entry) => (
+              <li key={entry.id} className="flex items-center gap-3 py-2 text-sm">
+                <span className="min-w-0 flex-1 truncate text-ink-300">
                   {formatTitleWithYear(entry.title, entry.releaseYear)}
                 </span>
-                <span className="w-16 text-xs uppercase tracking-wide text-ink-500">
-                  {entry.mediaType}
-                </span>
-                <span className="w-24 text-xs text-ink-300">{entry.status}</span>
-                <span className="w-14 text-right font-mono text-xs">
-                  {formatScore(entry.rating)}
-                </span>
-                <span className="w-6 text-center text-xs font-semibold text-ink-300">
-                  {formatGrade(entry.grade)}
-                </span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(() =>
-                      entry.deletedAt ? api.restoreEntry(entry.id) : api.deleteEntry(entry.id),
-                    )
-                  }
-                  className="w-16 text-right text-xs text-ink-500 hover:text-ink-100"
+                <Button
+                  onClick={async () => {
+                    await api.restoreEntry(entry.id);
+                    await loadTrash();
+                    onRestored();
+                  }}
                 >
-                  {entry.deletedAt ? "restore" : "delete"}
-                </button>
+                  Restore
+                </Button>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <p className="text-xs text-ink-500">
-        Scaffolding screen for the 0.0 line. It verifies the shell, SQLite and IPC; the Library
-        replaces it in v0.1.0.
+      <p className="mt-5 text-xs text-ink-500">
+        The database is a plain SQLite file. Copy it while the app is closed to keep a manual backup.
       </p>
-
-      <section className="rounded-xl border border-surface-700 bg-surface-900 p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-300">
-              Backend self-check
-            </h2>
-            <p className="mt-1 text-xs text-ink-500">
-              Drives the whole IPC surface — show, season, episodes, tags, credits, provider link —
-              then deletes what it created.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                setSmoke(await runIpcSmokeTest());
-                await refresh();
-              } finally {
-                setBusy(false);
-              }
-            }}
-            className="shrink-0 rounded-md border border-surface-600 px-3 py-2 text-sm text-ink-100 disabled:opacity-50"
-          >
-            Run self-check
-          </button>
-        </div>
-
-        {smoke && (
-          <ul className="mt-4 space-y-1 text-xs">
-            {smoke.map((step) => (
-              <li key={step.name} className="flex gap-2">
-                <span className={step.ok ? "text-emerald-400" : "text-red-400"}>
-                  {step.ok ? "✓" : "✗"}
-                </span>
-                <span className="text-ink-300">{step.name}</span>
-                {step.detail && <span className="text-ink-500">— {step.detail}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </main>
+    </Dialog>
   );
 }
