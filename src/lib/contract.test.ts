@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import entryKeys from "../../contract/entry-keys.json";
 import episodeKeys from "../../contract/episode-keys.json";
 import seasonKeys from "../../contract/season-keys.json";
+import commandNames from "../../contract/commands.json";
 import type { Entry, Episode, Season } from "./types";
 
 /**
@@ -69,5 +72,18 @@ describe("IPC contract", () => {
 
   it("Episode has exactly the fields the backend emits", () => {
     expect(Object.keys(sampleEpisode).sort()).toEqual(episodeKeys);
+  });
+
+  it("every command listed in the contract is invoked by name", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/lib/ipc.ts"), "utf8");
+    const invoked = new Set(
+      [...source.matchAll(/invoke<[^>]*>\(\s*"([a-z_]+)"/g)].map((match) => match[1]),
+    );
+
+    for (const name of commandNames) {
+      expect(invoked.has(name), `contract/commands.json lists "${name}" but ipc.ts never calls it`)
+        .toBe(true);
+    }
+    expect(invoked.size).toBe(commandNames.length);
   });
 });

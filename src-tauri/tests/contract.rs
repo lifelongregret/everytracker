@@ -152,6 +152,37 @@ fn enum_values_match_the_typescript_unions() {
     assert_eq!(serde_json::to_string(&ShowCategory::Tv).unwrap(), "\"tv\"");
 }
 
+/// Every command the frontend may invoke must exist here, and every command here
+/// must be declared to the frontend. A typo in an `invoke` name is otherwise a
+/// runtime error that only appears when that screen is opened.
+#[test]
+fn command_names_match_the_frontend_contract() {
+    let source = include_str!("../src/commands.rs");
+    let expected: Vec<String> =
+        serde_json::from_str(include_str!("../../contract/commands.json")).unwrap();
+
+    for name in &expected {
+        assert!(
+            source.contains(&format!("pub fn {name}(")),
+            "`{name}` is listed in contract/commands.json but not defined in commands.rs"
+        );
+    }
+
+    let defined: Vec<String> = source
+        .lines()
+        .filter_map(|line| line.strip_prefix("pub fn "))
+        .filter_map(|rest| rest.split('(').next())
+        .map(str::to_string)
+        .collect();
+
+    for name in &defined {
+        assert!(
+            expected.contains(name),
+            "`{name}` is defined in commands.rs but missing from contract/commands.json"
+        );
+    }
+}
+
 #[test]
 fn errors_serialize_as_code_message_detail() {
     let value = serde_json::to_value(Error::Validation("a title is required".into())).unwrap();

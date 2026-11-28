@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "everytracker"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "rusqlite",
  "rusqlite_migration",

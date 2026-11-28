@@ -8,6 +8,28 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-11-28
+
+The backend is now complete and reachable from the frontend: every repository has a typed command.
+The UI still does not use most of it — that is v0.1.0's job.
+
+### Added
+
+- 19 new IPC commands covering tags, credits, provider links, seasons and episodes, plus
+  `purge_entry` for permanent removal.
+- TypeScript types and `api` wrappers for everything the backend exposes, including `SeasonStatus`.
+- `contract/commands.json`, asserted from both sides: every command listed must exist in
+  `commands.rs`, every command defined must be listed, and `ipc.ts` must invoke exactly those names.
+  A typo in an `invoke` call is otherwise a runtime error that only shows up on the screen that
+  uses it.
+- **Backend self-check** on the scaffolding screen: one button drives create → season → episodes →
+  rollup → tags → credits → provider link → counts → purge, and reports each step. It is the only
+  way to exercise the whole IPC surface before the real screens exist.
+
+### Changed
+
+- 66 Rust tests and 14 frontend tests.
+
 ## [0.0.2] - 2026-11-28
 
 Every table in the schema now has a repository, so v0.0.3 only has to expose them over IPC.

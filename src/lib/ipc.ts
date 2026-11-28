@@ -1,5 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppStatus, Entry, EntryFilter, EntryPatch, NewEntry } from "./types";
+import type {
+  AppStatus,
+  Credit,
+  Entry,
+  EntryCounts,
+  EntryFilter,
+  EntryPatch,
+  Episode,
+  ExternalId,
+  NewCredit,
+  NewEntry,
+  Season,
+  SeasonStatus,
+  Tag,
+  TagCount,
+} from "./types";
 
 /**
  * The single place in the frontend that talks to the Rust backend.
@@ -20,6 +35,60 @@ export const api = {
   deleteEntry: (id: number) => invoke<void>("delete_entry", { id }),
 
   restoreEntry: (id: number) => invoke<void>("restore_entry", { id }),
+
+  purgeEntry: (id: number) => invoke<void>("purge_entry", { id }),
+
+  entryCounts: () => invoke<EntryCounts>("entry_counts"),
+
+  // Tags
+  listTags: () => invoke<TagCount[]>("list_tags"),
+
+  entryTags: (entryId: number) => invoke<Tag[]>("entry_tags", { entryId }),
+
+  setEntryTags: (entryId: number, names: string[]) =>
+    invoke<Tag[]>("set_entry_tags", { entryId, names }),
+
+  // Credits
+  entryCredits: (entryId: number) => invoke<Credit[]>("entry_credits", { entryId }),
+
+  setEntryCredits: (entryId: number, credits: NewCredit[]) =>
+    invoke<Credit[]>("set_entry_credits", { entryId, credits }),
+
+  // Provider identities
+  entryExternalIds: (entryId: number) => invoke<ExternalId[]>("entry_external_ids", { entryId }),
+
+  linkExternalId: (entryId: number, source: string, externalId: string) =>
+    invoke<void>("link_external_id", { entryId, source, externalId }),
+
+  unlinkExternalId: (entryId: number, source: string, externalId: string) =>
+    invoke<void>("unlink_external_id", { entryId, source, externalId }),
+
+  // Seasons and episodes
+  entrySeasons: (entryId: number) => invoke<Season[]>("entry_seasons", { entryId }),
+
+  addSeason: (entryId: number, number: number, title: string | null, episodeCount: number) =>
+    invoke<Season>("add_season", { entryId, number, title, episodeCount }),
+
+  addEpisodes: (seasonId: number, count: number) => invoke<Episode[]>("add_episodes", { seasonId, count }),
+
+  setSeasonStatus: (seasonId: number, status: SeasonStatus) =>
+    invoke<Season>("set_season_status", { seasonId, status }),
+
+  renameSeason: (seasonId: number, title: string | null) =>
+    invoke<Season>("rename_season", { seasonId, title }),
+
+  removeSeason: (seasonId: number) => invoke<void>("remove_season", { seasonId }),
+
+  seasonEpisodes: (seasonId: number) => invoke<Episode[]>("season_episodes", { seasonId }),
+
+  setEpisodeWatched: (episodeId: number, watched: boolean) =>
+    invoke<Episode>("set_episode_watched", { episodeId, watched }),
+
+  setSeasonWatched: (seasonId: number, watched: boolean) =>
+    invoke<Season>("set_season_watched", { seasonId, watched }),
+
+  renameEpisode: (episodeId: number, title: string | null) =>
+    invoke<Episode>("rename_episode", { episodeId, title }),
 };
 
 export type Api = typeof api;

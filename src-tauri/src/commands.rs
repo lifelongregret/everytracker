@@ -11,8 +11,12 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::db;
+use crate::db::credits::{Credit, NewCredit};
 use crate::db::entries::EntryCounts;
+use crate::db::external_ids::ExternalId;
 use crate::db::models::{Entry, EntryFilter, EntryPatch, NewEntry};
+use crate::db::shows::{Episode, Season};
+use crate::db::tags::{Tag, TagCount};
 use crate::error::{Error, Result};
 use crate::paths::AppPaths;
 
@@ -97,7 +101,180 @@ pub fn restore_entry(state: State<'_, AppState>, id: i64) -> Result<()> {
     state.with_connection(|connection| db::entries::restore(connection, id))
 }
 
+/// Permanent removal. Used by "empty trash" and by the in-app smoke test.
+#[tauri::command]
+pub fn purge_entry(state: State<'_, AppState>, id: i64) -> Result<()> {
+    state.with_connection(|connection| db::entries::hard_delete(connection, id))
+}
+
 #[tauri::command]
 pub fn entry_counts(state: State<'_, AppState>) -> Result<EntryCounts> {
     state.with_connection(db::entries::counts)
+}
+
+// ---------------------------------------------------------------- tags
+
+#[tauri::command]
+pub fn list_tags(state: State<'_, AppState>) -> Result<Vec<TagCount>> {
+    state.with_connection(db::tags::all_with_counts)
+}
+
+#[tauri::command]
+pub fn entry_tags(state: State<'_, AppState>, entry_id: i64) -> Result<Vec<Tag>> {
+    state.with_connection(|connection| db::tags::for_entry(connection, entry_id))
+}
+
+#[tauri::command]
+pub fn set_entry_tags(
+    state: State<'_, AppState>,
+    entry_id: i64,
+    names: Vec<String>,
+) -> Result<Vec<Tag>> {
+    state.with_connection(|connection| db::tags::set_for_entry(connection, entry_id, &names))
+}
+
+// ------------------------------------------------------------- credits
+
+#[tauri::command]
+pub fn entry_credits(state: State<'_, AppState>, entry_id: i64) -> Result<Vec<Credit>> {
+    state.with_connection(|connection| db::credits::for_entry(connection, entry_id))
+}
+
+#[tauri::command]
+pub fn set_entry_credits(
+    state: State<'_, AppState>,
+    entry_id: i64,
+    credits: Vec<NewCredit>,
+) -> Result<Vec<Credit>> {
+    state.with_connection(|connection| {
+        db::credits::replace_for_entry(connection, entry_id, &credits)
+    })
+}
+
+// -------------------------------------------------- provider identities
+
+#[tauri::command]
+pub fn entry_external_ids(state: State<'_, AppState>, entry_id: i64) -> Result<Vec<ExternalId>> {
+    state.with_connection(|connection| db::external_ids::for_entry(connection, entry_id))
+}
+
+#[tauri::command]
+pub fn link_external_id(
+    state: State<'_, AppState>,
+    entry_id: i64,
+    source: String,
+    external_id: String,
+) -> Result<()> {
+    state.with_connection(|connection| {
+        db::external_ids::link(connection, entry_id, &source, &external_id)
+    })
+}
+
+#[tauri::command]
+pub fn unlink_external_id(
+    state: State<'_, AppState>,
+    entry_id: i64,
+    source: String,
+    external_id: String,
+) -> Result<()> {
+    state.with_connection(|connection| {
+        db::external_ids::unlink(connection, entry_id, &source, &external_id)
+    })
+}
+
+// ------------------------------------------------- seasons and episodes
+
+#[tauri::command]
+pub fn entry_seasons(state: State<'_, AppState>, entry_id: i64) -> Result<Vec<Season>> {
+    state.with_connection(|connection| db::shows::seasons(connection, entry_id))
+}
+
+#[tauri::command]
+pub fn add_season(
+    state: State<'_, AppState>,
+    entry_id: i64,
+    number: i64,
+    title: Option<String>,
+    episode_count: i64,
+) -> Result<Season> {
+    state.with_connection(|connection| {
+        db::shows::add_season(
+            connection,
+            entry_id,
+            number,
+            title.as_deref(),
+            episode_count,
+        )
+    })
+}
+
+#[tauri::command]
+pub fn add_episodes(
+    state: State<'_, AppState>,
+    season_id: i64,
+    count: i64,
+) -> Result<Vec<Episode>> {
+    state.with_connection(|connection| db::shows::add_episodes(connection, season_id, count))
+}
+
+#[tauri::command]
+pub fn set_season_status(
+    state: State<'_, AppState>,
+    season_id: i64,
+    status: String,
+) -> Result<Season> {
+    state.with_connection(|connection| db::shows::set_season_status(connection, season_id, &status))
+}
+
+#[tauri::command]
+pub fn rename_season(
+    state: State<'_, AppState>,
+    season_id: i64,
+    title: Option<String>,
+) -> Result<Season> {
+    state.with_connection(|connection| {
+        db::shows::rename_season(connection, season_id, title.as_deref())
+    })
+}
+
+#[tauri::command]
+pub fn remove_season(state: State<'_, AppState>, season_id: i64) -> Result<()> {
+    state.with_connection(|connection| db::shows::remove_season(connection, season_id))
+}
+
+#[tauri::command]
+pub fn season_episodes(state: State<'_, AppState>, season_id: i64) -> Result<Vec<Episode>> {
+    state.with_connection(|connection| db::shows::episodes(connection, season_id))
+}
+
+#[tauri::command]
+pub fn set_episode_watched(
+    state: State<'_, AppState>,
+    episode_id: i64,
+    watched: bool,
+) -> Result<Episode> {
+    state.with_connection(|connection| {
+        db::shows::set_episode_watched(connection, episode_id, watched)
+    })
+}
+
+#[tauri::command]
+pub fn set_season_watched(
+    state: State<'_, AppState>,
+    season_id: i64,
+    watched: bool,
+) -> Result<Season> {
+    state
+        .with_connection(|connection| db::shows::set_season_watched(connection, season_id, watched))
+}
+
+#[tauri::command]
+pub fn rename_episode(
+    state: State<'_, AppState>,
+    episode_id: i64,
+    title: Option<String>,
+) -> Result<Episode> {
+    state.with_connection(|connection| {
+        db::shows::rename_episode(connection, episode_id, title.as_deref())
+    })
 }
