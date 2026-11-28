@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatGrade, formatScore, formatTitleWithYear } from "./lib/format";
 import { api } from "./lib/ipc";
+import { runIpcSmokeTest } from "./lib/smoke";
+import type { SmokeStep } from "./lib/smoke";
 import { DEFAULT_STATUS, MEDIA_TYPES } from "./lib/types";
 import type { AppStatus, Entry, MediaType } from "./lib/types";
 
@@ -27,6 +29,7 @@ export default function App() {
   const [title, setTitle] = useState("");
   const [mediaType, setMediaType] = useState<MediaType>("game");
   const [releaseYear, setReleaseYear] = useState("");
+  const [smoke, setSmoke] = useState<SmokeStep[] | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -233,6 +236,50 @@ export default function App() {
         Scaffolding screen for the 0.0 line. It verifies the shell, SQLite and IPC; the Library
         replaces it in v0.1.0.
       </p>
+
+      <section className="rounded-xl border border-surface-700 bg-surface-900 p-5">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-300">
+              Backend self-check
+            </h2>
+            <p className="mt-1 text-xs text-ink-500">
+              Drives the whole IPC surface — show, season, episodes, tags, credits, provider link —
+              then deletes what it created.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                setSmoke(await runIpcSmokeTest());
+                await refresh();
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="shrink-0 rounded-md border border-surface-600 px-3 py-2 text-sm text-ink-100 disabled:opacity-50"
+          >
+            Run self-check
+          </button>
+        </div>
+
+        {smoke && (
+          <ul className="mt-4 space-y-1 text-xs">
+            {smoke.map((step) => (
+              <li key={step.name} className="flex gap-2">
+                <span className={step.ok ? "text-emerald-400" : "text-red-400"}>
+                  {step.ok ? "✓" : "✗"}
+                </span>
+                <span className="text-ink-300">{step.name}</span>
+                {step.detail && <span className="text-ink-500">— {step.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

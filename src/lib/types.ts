@@ -69,13 +69,15 @@ export interface Entry {
   progressRatio: number | null;
 }
 
+export type SeasonStatus = "not_watched" | "watched" | "dropped";
+
 /** A show's season, with counts derived by the database. */
 export interface Season {
   id: number;
   entryId: number;
   number: number;
   title: string | null;
-  status: "not_watched" | "watched" | "dropped";
+  status: SeasonStatus;
   episodeCount: number;
   watchedCount: number;
 }
