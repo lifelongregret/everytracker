@@ -110,7 +110,13 @@ export interface EntryPatch {
   startedOn?: string | null;
   finishedOn?: string | null;
   notes?: string | null;
-  deleted?: boolean | null;
+}
+
+/** Aggregate counts used by the Library summary strip. */
+export interface EntryCounts {
+  total: number;
+  byMediaType: Record<string, number>;
+  byGrade: Record<string, number>;
 }
 
 export interface AppStatus {

@@ -9,9 +9,9 @@ use rusqlite::{Connection, Row, named_params, params};
 use serde::Serialize;
 
 use super::models::{
-    Entry, EntryFilter, EntryPatch, MAX_TEXT_LEN, MediaType, NewEntry, ShowCategory,
-    sort_title_for, validate_category, validate_local_date, validate_progress_unit,
-    validate_rating, validate_status, validate_title, validate_year,
+    Entry, EntryFilter, EntryPatch, MAX_TEXT_LEN, NewEntry, ShowCategory, sort_title_for,
+    validate_category, validate_local_date, validate_progress_unit, validate_rating,
+    validate_status, validate_title, validate_year,
 };
 use crate::error::{Error, Result};
 use crate::timeutil;
@@ -430,10 +430,4 @@ fn validate_text(value: &str, label: &str) -> Result<()> {
         )));
     }
     Ok(())
-}
-
-/// Convenience used by the commands layer and tests.
-pub fn media_type_of(conn: &Connection, id: i64) -> Result<MediaType> {
-    let entry = get(conn, id)?;
-    Ok(entry.media_type)
 }
