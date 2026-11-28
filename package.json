@@ -37,7 +37,7 @@
     "eslint": "^9",
     "eslint-plugin-react-hooks": "^7",
     "globals": "^15",
-    "jsdom": "^27",
+    "jsdom": "^31",
     "prettier": "^3",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
