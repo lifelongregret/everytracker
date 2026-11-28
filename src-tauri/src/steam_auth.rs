@@ -69,7 +69,13 @@ async fn sign_in_with(
         .await
         .map_err(|error| Error::Internal(format!("the sign-in stopped: {error}")))??;
 
-    verify(&params)
+    // Verification builds a blocking HTTP client, and `reqwest::blocking` spins
+    // up its own runtime. Creating or dropping that on an async thread aborts
+    // the process ("Cannot drop a runtime in a context where blocking is not
+    // allowed"), so the whole request lives on a blocking thread.
+    tauri::async_runtime::spawn_blocking(move || verify(&params))
+        .await
+        .map_err(|error| Error::Internal(format!("the sign-in check stopped: {error}")))?
 }
 
 fn wait_for_callback(listener: TcpListener) -> Result<HashMap<String, String>> {
@@ -158,11 +164,7 @@ fn verify_assertion(params: &HashMap<String, String>) -> Result<SteamIdentity> {
         .filter(|id| id.len() >= 16 && id.chars().all(|c| c.is_ascii_digit()))
         .ok_or_else(|| Error::Validation("Steam sent an identity we do not understand.".into()))?;
 
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .user_agent("EveryTracker/1.2 (+https://github.com/lifelongregret/everytracker)")
-        .build()
-        .map_err(|error| Error::Internal(format!("could not start the HTTP client: {error}")))?;
+    let client = crate::metadata::http::blocking_client()?;
 
     // `openid.mode` must appear exactly once: the id_res value is what is being
     // asked about, and the mode of the request itself is check_authentication.

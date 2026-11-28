@@ -8,6 +8,20 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-29
+
+### Fixed
+
+- **Crash on Steam sign-in.** `reqwest::blocking` starts its own runtime, and verification was
+  built and dropped on an async worker thread — Rust aborts the process with "Cannot drop a runtime
+  in a context where blocking is not allowed". Clients are now always constructed on a plain
+  thread, and the verification step runs on a blocking thread, so neither construction nor drop
+  happens inside a runtime.
+
+  This is why the panic hook earned its keep: the crash file named the exact line.
+
+## [1.5.0] - 2026-11-28
+
 ## [1.5.0] - 2026-11-28
 
 ### Added

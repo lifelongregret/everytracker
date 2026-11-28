@@ -1,7 +1,7 @@
 {
   "name": "everytracker",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.5.1",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {

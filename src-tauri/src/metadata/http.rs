@@ -16,21 +16,34 @@ pub trait Http {
     fn get_bytes(&self, url: &str) -> Result<Vec<u8>>;
 }
 
+/// Builds a blocking client on a plain thread.
+///
+/// `reqwest::blocking` starts its own runtime, and creating — or dropping — that
+/// runtime inside an async context aborts the process with "Cannot drop a runtime
+/// in a context where blocking is not allowed". A fresh `std::thread` is outside
+/// any runtime, so this is safe from every caller.
+pub fn blocking_client() -> Result<reqwest::blocking::Client> {
+    std::thread::spawn(|| {
+        reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(20))
+            .connect_timeout(Duration::from_secs(10))
+            .user_agent("EveryTracker/1.5 (+https://github.com/lifelongregret/everytracker)")
+            .build()
+            .map_err(|error| Error::Internal(format!("could not start the HTTP client: {error}")))
+    })
+    .join()
+    .map_err(|_| Error::Internal("the HTTP client could not be created".into()))?
+}
+
 pub struct ReqwestHttp {
     client: reqwest::blocking::Client,
 }
 
 impl ReqwestHttp {
     pub fn new() -> Result<Self> {
-        let client = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(20))
-            .connect_timeout(Duration::from_secs(10))
-            .user_agent("EveryTracker/0.5 (+https://github.com/lifelongregret/everytracker)")
-            .build()
-            .map_err(|error| {
-                Error::Internal(format!("could not start the HTTP client: {error}"))
-            })?;
-        Ok(Self { client })
+        Ok(Self {
+            client: blocking_client()?,
+        })
     }
 
     fn explain(&self, url: &str, status: reqwest::StatusCode, body: &str) -> Error {
@@ -151,5 +164,22 @@ impl FixtureHttp {
 
         best.map(|(_, payload)| payload.clone())
             .ok_or_else(|| Error::Internal(format!("no fixture for {url}")))
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// `reqwest::blocking` must never be built on an async worker: it starts its
+    /// own runtime, and dropping that inside a runtime aborts the process. This
+    /// pins the safe construction path.
+    #[test]
+    fn a_blocking_client_can_be_built_from_a_blocking_thread() {
+        tauri::async_runtime::block_on(async {
+            let built = tauri::async_runtime::spawn_blocking(|| blocking_client().is_ok()).await;
+            assert!(built.unwrap());
+        });
     }
 }
