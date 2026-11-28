@@ -90,6 +90,8 @@ pub fn run() {
             commands::rename_episode,
             commands::set_cover,
             commands::clear_cover,
+            commands::cover_data_urls,
+            commands::export_tier_list,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

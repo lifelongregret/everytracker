@@ -5,6 +5,7 @@ import { formatTitleWithYear } from "./lib/format";
 import { api } from "./lib/ipc";
 import { EntryEditor } from "./features/entry/EntryEditor";
 import { LibraryView } from "./features/library/LibraryView";
+import { TierListView } from "./features/tierlist/TierListView";
 import { CreditsView } from "./features/credits/CreditsView";
 import type { AppStatus, Entry } from "./lib/types";
 
@@ -103,19 +104,20 @@ export default function App() {
             version={version}
             coversDir={status?.coversDir ?? null}
             onError={reportError}
+            onNotice={(message) => notify(message)}
             onCreate={() => setEditor({ open: true, entryId: null })}
             onOpenEntry={(entry) => setEditor({ open: true, entryId: entry.id })}
           />
         )}
 
         {tab === "tierlist" && (
-          <div className="mx-auto max-w-lg px-6 py-24 text-center">
-            <h2 className="text-lg font-medium text-ink-100">Tier list</h2>
-            <p className="mt-2 text-sm text-ink-500">
-              The grade and score boards arrive in v0.2.0. Your ratings already carry the grades they
-              will be grouped by.
-            </p>
-          </div>
+          <TierListView
+            version={version}
+            coversDir={status?.coversDir ?? null}
+            onError={reportError}
+            onNotice={(message) => notify(message)}
+            onOpenEntry={(entry) => setEditor({ open: true, entryId: entry.id })}
+          />
         )}
 
         {tab === "credits" && <CreditsView version={status?.appVersion ?? "0.0.0"} />}

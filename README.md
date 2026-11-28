@@ -9,9 +9,10 @@ No account, no sync, no telemetry. Your library is a single SQLite file on your 
 > **Pull requests are not accepted and nobody but the author can push to this repository.**
 > Changes are welcome as a **fork**, and bugs or ideas as an **issue** — not as a pull request.
 
-> **Status: v0.1.x — usable, still early.** You can catalogue everything by hand: library, entry
-> editor, shows with seasons and episodes, covers, tags and credits. Tier list, export/import and
-> metadata lookup arrive in later milestones. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: v0.2.x — usable, still early.** Catalogue everything by hand: library, entry editor,
+> shows with seasons and episodes, covers, tags, credits, and a tier board you can export as an
+> image. Export/import, metadata lookup and file importers arrive in later milestones. See
+> [CHANGELOG.md](CHANGELOG.md).
 
 ## What it will do
 

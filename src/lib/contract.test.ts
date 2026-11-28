@@ -77,7 +77,7 @@ describe("IPC contract", () => {
   it("every command listed in the contract is invoked by name", () => {
     const source = readFileSync(resolve(process.cwd(), "src/lib/ipc.ts"), "utf8");
     const invoked = new Set(
-      [...source.matchAll(/invoke<[^>]*>\(\s*"([a-z_]+)"/g)].map((match) => match[1]),
+      [...source.matchAll(/invoke<[^(]*>\(\s*"([a-z_]+)"/g)].map((match) => match[1]),
     );
 
     for (const name of commandNames) {

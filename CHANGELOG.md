@@ -8,6 +8,37 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+The tier board, and a way to share it.
+
+### Added
+
+- **Tier List tab** with two modes over the same data: **Grade** (S, A, B, C, F, Unrated) and
+  **Score** (★ for ten, then 9 down to 1, then Unrated). Every row stays visible so the board keeps
+  its shape, and empty rows show a muted dash.
+- Media-type and show-category dropdowns filter the board; the heading follows them ("Anime",
+  "Games", "All media").
+- Cards carry the cover, score and grade, and open the entry editor when clicked.
+- **Save as image…** renders the whole board — every row, not just what fits on screen — to a PNG:
+  - the image is drawn as an SVG from the data at a fixed width, then rasterised at 2x in the
+    webview, so it is complete and crisp regardless of window size;
+  - covers are embedded as data URLs handed over by the backend, so the canvas is never tainted and
+    encoding cannot fail on some platforms;
+  - a native save dialog picks the destination (the write happens in Rust, so no path crosses IPC);
+  - the wordmark sits in the bottom-right corner;
+  - the export matches the current filter and mode.
+- **Inline editing in the list view**: status and rating are editable per row without opening the
+  entry, and shows show their derived status instead of an editable one.
+- **Bulk actions**: select rows (or all) and set a status or move them to the trash. A bulk status
+  is offered only when the selection shares one media type, because statuses are per type.
+
+### Changed
+
+- 74 Rust tests and 45 frontend tests.
+
+## [0.1.0] - 2026-11-28
+
 ## [0.1.0] - 2026-11-28
 
 The app is usable: a real Library, a full entry editor, shows with seasons, covers, tags and

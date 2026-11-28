@@ -135,3 +135,32 @@ pub fn hex_digest(bytes: &[u8]) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect()
 }
+
+/// Base64 data URLs for the given entries, for the tier-list exporter.
+///
+/// The exporter draws covers into a canvas; loading them through the asset
+/// protocol would taint the canvas on some platforms and break `toBlob`, so the
+/// bytes are handed over directly instead.
+pub fn data_urls(
+    conn: &Connection,
+    paths: &AppPaths,
+    entry_ids: &[i64],
+) -> Result<std::collections::HashMap<i64, String>> {
+    use base64::Engine as _;
+
+    let mut result = std::collections::HashMap::new();
+    for id in entry_ids {
+        let entry = entries::get(conn, *id)?;
+        let Some(file_name) = entry.cover_path else {
+            continue;
+        };
+        let path = paths.covers_dir().join(file_name);
+        let Ok(bytes) = std::fs::read(&path) else {
+            // A missing cover file should not fail the whole export.
+            continue;
+        };
+        let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+        result.insert(*id, format!("data:image/jpeg;base64,{encoded}"));
+    }
+    Ok(result)
+}

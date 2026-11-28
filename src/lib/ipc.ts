@@ -46,6 +46,14 @@ export const api = {
 
   clearCover: (entryId: number) => invoke<Entry>("clear_cover", { entryId }),
 
+  /** Cover bytes as data URLs, so the tier-list exporter cannot taint a canvas. */
+  coverDataUrls: (entryIds: number[]) =>
+    invoke<Record<string, string>>("cover_data_urls", { entryIds }),
+
+  /** Opens a save dialog in Rust and writes the PNG; null when cancelled. */
+  exportTierList: (pngBase64: string, suggestedName: string) =>
+    invoke<string | null>("export_tier_list", { pngBase64, suggestedName }),
+
   // Tags
   listTags: () => invoke<TagCount[]>("list_tags"),
 

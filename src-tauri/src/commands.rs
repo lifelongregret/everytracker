@@ -122,6 +122,51 @@ pub fn set_cover(state: State<'_, AppState>, entry_id: i64, source_path: String)
 }
 
 #[tauri::command]
+pub fn cover_data_urls(
+    state: State<'_, AppState>,
+    entry_ids: Vec<i64>,
+) -> Result<std::collections::HashMap<i64, String>> {
+    state.with_connection(|connection| {
+        crate::covers::data_urls(connection, &state.paths, &entry_ids)
+    })
+}
+
+/// Writes a PNG produced by the webview to a file the user picks.
+///
+/// The dialog lives on this side so no arbitrary path has to cross IPC: the
+/// frontend supplies bytes and a suggested name, nothing else.
+#[tauri::command]
+pub fn export_tier_list(
+    app: tauri::AppHandle,
+    png_base64: String,
+    suggested_name: String,
+) -> Result<Option<String>> {
+    use base64::Engine as _;
+    use tauri_plugin_dialog::DialogExt;
+
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(png_base64.as_bytes())
+        .map_err(|error| Error::Validation(format!("the image could not be decoded: {error}")))?;
+
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .set_file_name(&suggested_name)
+        .add_filter("PNG image", &["png"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+
+    let path = chosen
+        .into_path()
+        .map_err(|error| Error::Validation(format!("that destination is not usable: {error}")))?;
+
+    std::fs::write(&path, bytes)?;
+    Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
 pub fn clear_cover(state: State<'_, AppState>, entry_id: i64) -> Result<Entry> {
     state.with_connection(|connection| crate::covers::remove(connection, &state.paths, entry_id))
 }

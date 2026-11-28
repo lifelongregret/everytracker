@@ -8,6 +8,8 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     listEntries: vi.fn(),
     listTags: vi.fn(),
+    updateEntry: vi.fn(),
+    deleteEntry: vi.fn(),
   },
 }));
 
@@ -21,6 +23,7 @@ function renderLibrary() {
       onOpenEntry={() => undefined}
       onCreate={() => undefined}
       onError={() => undefined}
+      onNotice={() => undefined}
     />,
   );
 }
@@ -99,7 +102,7 @@ describe("LibraryView", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "List view" }));
 
-    for (const column of ["Name", "Type", "Added", "Completed", "Score"]) {
+    for (const column of ["Name", "Type", "Status", "Added", "Completed", "Score"]) {
       expect(screen.getByRole("columnheader", { name: new RegExp(column, "i") })).toBeInTheDocument();
     }
     // Dates render as `12 Mar 2026`, never raw ISO.
@@ -118,5 +121,52 @@ describe("LibraryView", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Your shelf is empty.")).toBeInTheDocument();
+  });
+
+  it("edits a status inline without opening the entry", async () => {
+    const game = makeEntry({
+      id: 1,
+      title: "Hades",
+      mediaType: "game",
+      status: "not_played",
+      rating: null,
+      grade: null,
+    });
+    apiMock.listEntries.mockResolvedValue([game]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.updateEntry.mockResolvedValue(game);
+
+    renderLibrary();
+    await screen.findByText("Hades (2021)");
+    await userEvent.click(screen.getByRole("button", { name: "List view" }));
+
+    await userEvent.selectOptions(screen.getByLabelText("Status for Hades"), "finished");
+
+    await waitFor(() =>
+      expect(apiMock.updateEntry).toHaveBeenCalledWith(1, { status: "finished" }),
+    );
+  });
+
+  it("offers a bulk status only when the selection shares a type", async () => {
+    apiMock.listEntries.mockResolvedValue([
+      makeEntry({ id: 1, title: "Hades", mediaType: "game", status: "not_played" }),
+      makeEntry({ id: 2, title: "Celeste", mediaType: "game", status: "not_played" }),
+      makeEntry({ id: 3, title: "Arrival", mediaType: "movie" }),
+    ]);
+    apiMock.listTags.mockResolvedValue([]);
+
+    renderLibrary();
+    await screen.findByText("Hades (2021)");
+    await userEvent.click(screen.getByRole("button", { name: "List view" }));
+
+    // Two games: a shared status can be applied.
+    await userEvent.click(screen.getByLabelText("Select Hades"));
+    await userEvent.click(screen.getByLabelText("Select Celeste"));
+    expect(screen.getByLabelText("Set status for selected")).toBeInTheDocument();
+
+    // Adding a movie makes the selection mixed.
+    await userEvent.click(screen.getByLabelText("Select Arrival"));
+    expect(screen.queryByLabelText("Set status for selected")).not.toBeInTheDocument();
+    expect(screen.getByText(/select entries of one type/i)).toBeInTheDocument();
   });
 });

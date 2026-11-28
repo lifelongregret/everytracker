@@ -4,18 +4,17 @@ import {
   Dropdown,
   GradeBadge,
   MediaIcon,
-  ProgressBar,
   ScoreBadge,
   inputClass,
 } from "../../components/ui";
 import { coverUrl } from "../../lib/covers";
+import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import {
   CATEGORY_OPTIONS,
   DEFAULT_LIBRARY_STATE,
   GRADE_FILTER_OPTIONS,
-  LIST_COLUMNS,
   MEDIA_TYPE_LABELS,
   MEDIA_TYPE_OPTIONS,
   SORT_OPTIONS,
@@ -27,7 +26,15 @@ import {
   toFilter,
 } from "../../lib/library";
 import type { LibraryState } from "../../lib/library";
-import type { Entry, EntrySort, Grade, MediaType, ShowCategory, TagCount } from "../../lib/types";
+import type {
+  Entry,
+  EntrySort,
+  EntryStatus,
+  Grade,
+  MediaType,
+  ShowCategory,
+  TagCount,
+} from "../../lib/types";
 
 export type LibraryViewMode = "grid" | "list";
 
@@ -37,9 +44,24 @@ interface Props {
   onOpenEntry: (entry: Entry) => void;
   onCreate: () => void;
   onError: (message: string) => void;
+  onNotice: (message: string) => void;
 }
 
-export function LibraryView({ version, coversDir, onOpenEntry, onCreate, onError }: Props) {
+const STATUSES_BY_TYPE: Record<MediaType, EntryStatus[]> = {
+  game: ["not_played", "played", "finished", "dropped"],
+  book: ["not_read", "read", "finished", "dropped"],
+  movie: ["not_watched", "watched", "dropped"],
+  show: ["not_watched", "watched", "dropped"],
+};
+
+export function LibraryView({
+  version,
+  coversDir,
+  onOpenEntry,
+  onCreate,
+  onError,
+  onNotice,
+}: Props) {
   const [state, setState] = useState<LibraryState>(DEFAULT_LIBRARY_STATE);
   const [search, setSearch] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -47,6 +69,8 @@ export function LibraryView({ version, coversDir, onOpenEntry, onCreate, onError
   const [view, setView] = useState<LibraryViewMode>("grid");
   const [loading, setLoading] = useState(true);
   const [everLoaded, setEverLoaded] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
 
   // Typing should not fire a query per keystroke.
   useEffect(() => {
@@ -64,8 +88,14 @@ export function LibraryView({ version, coversDir, onOpenEntry, onCreate, onError
       ]);
       setEntries(nextEntries);
       setTags(nextTags);
+      // Drop selections that are no longer visible.
+      setSelected((previous) => {
+        const visible = new Set(nextEntries.map((entry) => entry.id));
+        const kept = [...previous].filter((id) => visible.has(id));
+        return kept.length === previous.size ? previous : new Set(kept);
+      });
     } catch (cause) {
-      onError(cause instanceof Error ? cause.message : String(cause));
+      onError(describeError(cause));
     } finally {
       setLoading(false);
       setEverLoaded(true);
@@ -95,6 +125,59 @@ export function LibraryView({ version, coversDir, onOpenEntry, onCreate, onError
         ? { ...previous, descending: !previous.descending }
         : { ...previous, sort: key, descending: false },
     );
+  }
+
+  /** Applies one field change to one entry, then refreshes the list. */
+  async function updateOne(id: number, patchBody: Parameters<typeof api.updateEntry>[1]) {
+    setBusy(true);
+    try {
+      await api.updateEntry(id, patchBody);
+      await load();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const selectedEntries = entries.filter((entry) => selected.has(entry.id));
+  const sharedType =
+    selectedEntries.length > 0 &&
+    selectedEntries.every((entry) => entry.mediaType === selectedEntries[0]?.mediaType)
+      ? (selectedEntries[0]?.mediaType ?? null)
+      : null;
+
+  async function bulkStatus(status: EntryStatus) {
+    setBusy(true);
+    try {
+      for (const entry of selectedEntries) {
+        await api.updateEntry(entry.id, { status });
+      }
+      onNotice(`${selectedEntries.length} set to ${statusLabel(status).toLowerCase()}`);
+      setSelected(new Set());
+      await load();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function bulkTrash() {
+    if (!confirm(`Move ${selectedEntries.length} entries to the trash?`)) return;
+    setBusy(true);
+    try {
+      for (const entry of selectedEntries) {
+        await api.deleteEntry(entry.id);
+      }
+      onNotice(`${selectedEntries.length} moved to the trash`);
+      setSelected(new Set());
+      await load();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const tagOptions = [
@@ -206,6 +289,48 @@ export function LibraryView({ version, coversDir, onOpenEntry, onCreate, onError
         </span>
       </div>
 
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-surface-800 bg-surface-800/60 px-5 py-2 text-xs text-ink-200">
+          <span className="font-medium">{selected.size} selected</span>
+
+          {sharedType && sharedType !== "show" ? (
+            <select
+              aria-label="Set status for selected"
+              value=""
+              disabled={busy}
+              onChange={(event) => {
+                if (event.target.value) void bulkStatus(event.target.value as EntryStatus);
+              }}
+              className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1 text-xs text-ink-100"
+            >
+              <option value="">Set status…</option>
+              {STATUSES_BY_TYPE[sharedType].map((status) => (
+                <option key={status} value={status}>
+                  {statusLabel(status)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-ink-500">
+              {sharedType === "show"
+                ? "A show's status follows its seasons"
+                : "Select entries of one type to set status"}
+            </span>
+          )}
+
+          <Button variant="danger" onClick={() => void bulkTrash()} disabled={busy}>
+            Move to trash
+          </Button>
+          <button
+            type="button"
+            onClick={() => setSelected(new Set())}
+            className="ml-auto text-ink-500 hover:text-ink-100"
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {loading && !everLoaded ? (
           <p className="text-sm text-ink-500">Loading…</p>
@@ -234,35 +359,78 @@ export function LibraryView({ version, coversDir, onOpenEntry, onCreate, onError
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-surface-800 text-left text-xs uppercase tracking-wide text-ink-500">
-                {LIST_COLUMNS.map((column) => (
-                  <th key={column.key} className="py-2 pr-4 font-medium">
-                    {column.sortable ? (
-                      <button
-                        type="button"
-                        onClick={() => sortBy(column.key as EntrySort)}
-                        className={`inline-flex items-center gap-1 hover:text-ink-100 ${
-                          state.sort === column.key ? "text-ink-100" : ""
-                        }`}
-                      >
-                        {column.label}
-                        {state.sort === column.key && <span>{state.descending ? "↓" : "↑"}</span>}
-                      </button>
-                    ) : (
-                      column.label
-                    )}
-                  </th>
-                ))}
+                <th className="w-8 py-2 pr-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={entries.length > 0 && selected.size === entries.length}
+                    onChange={(event) =>
+                      setSelected(
+                        event.target.checked ? new Set(entries.map((entry) => entry.id)) : new Set(),
+                      )
+                    }
+                  />
+                </th>
+                <SortableHeader label="Name" sortKey="title" state={state} onSort={sortBy} />
+                <th className="py-2 pr-4 font-medium">Type</th>
+                <th className="py-2 pr-4 font-medium">Status</th>
+                <SortableHeader label="Added" sortKey="created" state={state} onSort={sortBy} />
+                <SortableHeader label="Completed" sortKey="finished" state={state} onSort={sortBy} />
+                <SortableHeader label="Score" sortKey="rating" state={state} onSort={sortBy} />
               </tr>
             </thead>
             <tbody>
               {entries.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} onOpen={() => onOpenEntry(entry)} />
+                <EntryRow
+                  key={entry.id}
+                  entry={entry}
+                  busy={busy}
+                  selected={selected.has(entry.id)}
+                  onToggleSelected={() =>
+                    setSelected((previous) => {
+                      const next = new Set(previous);
+                      if (next.has(entry.id)) next.delete(entry.id);
+                      else next.add(entry.id);
+                      return next;
+                    })
+                  }
+                  onOpen={() => onOpenEntry(entry)}
+                  onStatus={(status) => void updateOne(entry.id, { status })}
+                  onRating={(rating) => void updateOne(entry.id, { rating })}
+                />
               ))}
             </tbody>
           </table>
         )}
       </div>
     </div>
+  );
+}
+
+function SortableHeader({
+  label,
+  sortKey,
+  state,
+  onSort,
+}: {
+  label: string;
+  sortKey: EntrySort;
+  state: LibraryState;
+  onSort: (key: EntrySort) => void;
+}) {
+  return (
+    <th className="py-2 pr-4 font-medium">
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={`inline-flex items-center gap-1 hover:text-ink-100 ${
+          state.sort === sortKey ? "text-ink-100" : ""
+        }`}
+      >
+        {label}
+        {state.sort === sortKey && <span>{state.descending ? "↓" : "↑"}</span>}
+      </button>
+    </th>
   );
 }
 
@@ -280,12 +448,7 @@ function EntryCard({
   const [broken, setBroken] = useState(false);
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group block w-full text-left"
-      title={title}
-    >
+    <button type="button" onClick={onOpen} className="group block w-full text-left" title={title}>
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-surface-700 bg-gradient-to-br from-surface-800 to-surface-900 transition group-hover:border-surface-600">
         {url && !broken ? (
           <img
@@ -301,8 +464,9 @@ function EntryCard({
           </div>
         )}
 
-        {/* A cover makes the badges hard to read, so darken the corners. */}
-        {url && !broken && <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/30" />}
+        {url && !broken && (
+          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/30" />
+        )}
 
         <div className="absolute top-1.5 left-1.5">
           <ScoreBadge rating={entry.rating} />
@@ -317,12 +481,6 @@ function EntryCard({
         >
           <MediaIcon mediaType={entry.mediaType} category={entry.category} />
         </div>
-
-        {entry.progressRatio !== null && (
-          <div className="absolute inset-x-0 bottom-0">
-            <ProgressBar ratio={entry.progressRatio} />
-          </div>
-        )}
       </div>
 
       <p className="mt-1.5 truncate text-xs text-ink-300 group-hover:text-ink-100">{title}</p>
@@ -330,19 +488,47 @@ function EntryCard({
   );
 }
 
-function EntryRow({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
-  const status = statusLabel(entry.status);
+function EntryRow({
+  entry,
+  busy,
+  selected,
+  onToggleSelected,
+  onOpen,
+  onStatus,
+  onRating,
+}: {
+  entry: Entry;
+  busy: boolean;
+  selected: boolean;
+  onToggleSelected: () => void;
+  onOpen: () => void;
+  onStatus: (status: EntryStatus) => void;
+  onRating: (rating: number | null) => void;
+}) {
+  function openUnlessInteractive(event: React.MouseEvent<HTMLTableRowElement>) {
+    if ((event.target as HTMLElement).closest("select, input, button")) return;
+    onOpen();
+  }
 
   return (
     <tr
-      onClick={onOpen}
-      tabIndex={0}
+      onClick={openUnlessInteractive}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen();
+        if (event.key === "Enter" && !(event.target as HTMLElement).closest("select, input")) onOpen();
       }}
-      className="cursor-pointer border-b border-surface-800/60 hover:bg-surface-800/50"
+      className={`border-b border-surface-800/60 hover:bg-surface-800/50 ${
+        selected ? "bg-surface-800/60" : ""
+      }`}
     >
-      <td className="py-2 pr-4">
+      <td className="py-1.5 pr-2">
+        <input
+          type="checkbox"
+          aria-label={`Select ${entry.title}`}
+          checked={selected}
+          onChange={onToggleSelected}
+        />
+      </td>
+      <td className="cursor-pointer py-1.5 pr-4">
         <span className="flex items-center gap-2 text-ink-100">
           <span className="text-ink-500">
             <MediaIcon mediaType={entry.mediaType} category={entry.category} />
@@ -352,18 +538,53 @@ function EntryRow({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
           {isDropped(entry) && <span className="text-[10px] text-red-400">●</span>}
         </span>
       </td>
-      <td className="py-2 pr-4 text-xs text-ink-500">
-        {entry.category === "anime" ? "Anime" : entry.category === "tv" ? "TV" : MEDIA_TYPE_LABELS[entry.mediaType as MediaType]}
+      <td className="py-1.5 pr-4 text-xs text-ink-500">
+        {entry.category === "anime"
+          ? "Anime"
+          : entry.category === "tv"
+            ? "TV"
+            : MEDIA_TYPE_LABELS[entry.mediaType]}
       </td>
-      <td className="py-2 pr-4 text-xs text-ink-300 tabular-nums">{formatDate(entry.createdAt)}</td>
-      <td className="py-2 pr-4 text-xs text-ink-300 tabular-nums">{formatDate(entry.finishedOn)}</td>
-      <td className="py-2 pr-4">
-        <span className="flex items-center gap-2">
-          <span className="w-12 text-xs tabular-nums text-ink-300">
-            {entry.rating === 10 ? "★" : entry.rating ? `${entry.rating}/10` : "—"}
+      <td className="py-1.5 pr-4">
+        {entry.mediaType === "show" ? (
+          <span className="text-xs text-ink-500" title="A show's status follows its seasons">
+            {statusLabel(entry.status)} · derived
           </span>
+        ) : (
+          <select
+            aria-label={`Status for ${entry.title}`}
+            value={entry.status}
+            disabled={busy}
+            onChange={(event) => onStatus(event.target.value as EntryStatus)}
+            className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-ink-300 hover:border-surface-600"
+          >
+            {STATUSES_BY_TYPE[entry.mediaType].map((status) => (
+              <option key={status} value={status}>
+                {statusLabel(status)}
+              </option>
+            ))}
+          </select>
+        )}
+      </td>
+      <td className="py-1.5 pr-4 text-xs text-ink-300 tabular-nums">{formatDate(entry.createdAt)}</td>
+      <td className="py-1.5 pr-4 text-xs text-ink-300 tabular-nums">{formatDate(entry.finishedOn)}</td>
+      <td className="py-1.5 pr-4">
+        <span className="flex items-center gap-2">
+          <select
+            aria-label={`Rating for ${entry.title}`}
+            value={entry.rating === null ? "" : String(entry.rating)}
+            disabled={busy}
+            onChange={(event) => onRating(event.target.value === "" ? null : Number(event.target.value))}
+            className="w-16 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-ink-300 hover:border-surface-600"
+          >
+            <option value="">—</option>
+            {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
+              <option key={value} value={value}>
+                {value === 10 ? "★" : `${value}/10`}
+              </option>
+            ))}
+          </select>
           <GradeBadge grade={entry.grade} />
-          <span className="text-xs text-ink-500">{status}</span>
         </span>
       </td>
     </tr>
