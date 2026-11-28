@@ -8,6 +8,27 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-29
+
+### Removed
+
+- **Steam integration, entirely.** Sign-in, the web session, the library import, the installed-games
+  scan, the API key field and all their commands are gone: `steam_auth`, `steam_session` and
+  `library_import` are deleted, Settings no longer has a Steam block, and the five `steam_*` commands
+  are unregistered.
+
+  Steam has no OAuth path to a library, so every route needed either a publisher key, a scraped
+  session or a signed-in webview — and the last of those repeatedly took the process down outside
+  Rust, where nothing can be caught. Removing it is the honest outcome.
+
+### Notes
+
+- **Kept**: the Steam *metadata* provider (title, description, developer, genres, cover when you
+  search for a game while adding it) and **SteamGridDB** cover art. Neither is account-linked. Say
+  the word if those should go too.
+
+## [1.7.12] - 2026-11-29
+
 ## [1.7.12] - 2026-11-29
 
 ### Fixed

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
@@ -17,9 +16,7 @@ import type {
   FileImportPreview,
   ImporterInfo,
   ImportReport,
-  LibraryImportReport,
   ProviderInfo,
-  SteamSettings,
 } from "../../lib/types";
 
 interface Props {
@@ -269,7 +266,6 @@ export function SettingsDialog({
         onChanged={onChanged}
         onNotice={onNotice}
         onError={onError}
-        steam={<StoreLibrariesSection onChanged={onChanged} onNotice={onNotice} onError={onError} />}
       />
 
       <CoverArtSection onNotice={onNotice} onError={onError} />
@@ -754,13 +750,11 @@ function ServiceImportSection({
   onChanged,
   onNotice,
   onError,
-  steam,
 }: {
   importers: ImporterInfo[];
   onChanged: () => void;
   onNotice: (message: string) => void;
   onError: (message: string) => void;
-  steam: ReactNode;
 }) {
   const [importerId, setImporterId] = useState(importers[0]?.id ?? "");
   const [preview, setPreview] = useState<FileImportPreview | null>(null);
@@ -869,156 +863,7 @@ function ServiceImportSection({
         </div>
       )}
 
-      {steam}
     </section>
-  );
-}
-
-/** A whole Steam library, signed in rather than typed. */
-function StoreLibrariesSection({
-  onChanged,
-  onNotice,
-  onError,
-}: {
-  onChanged: () => void;
-  onNotice: (message: string) => void;
-  onError: (message: string) => void;
-}) {
-  const [steam, setSteam] = useState<SteamSettings | null>(null);
-  const [busy, setBusy] = useState<"steam" | "signin" | null>(null);
-  const [key, setKey] = useState("");
-  const [steamId, setSteamId] = useState<string | null>(null);
-  const [report, setReport] = useState<LibraryImportReport | null>(null);
-
-  useEffect(() => {
-    void api
-      .steamSettings()
-      .then((current) => {
-        setSteam(current);
-        setSteamId(current.steamId);
-      })
-      .catch(() => setSteam(null));
-
-  }, []);
-
-  async function signIn() {
-    setBusy("signin");
-    setReport(null);
-    try {
-      const signed = await api.steamWebSignIn();
-      setSteam(signed);
-      setSteamId(signed.steamId);
-      onNotice("Signed in to Steam");
-    } catch (cause) {
-      onError(describeError(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function signOut() {
-    setBusy("signin");
-    setReport(null);
-    try {
-      const signedOut = await api.steamWebSignOut();
-      setSteam(signedOut);
-      setSteamId(null);
-      onNotice("Signed out of Steam");
-    } catch (cause) {
-      onError(describeError(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function importLibrary() {
-    setBusy("steam");
-    setReport(null);
-    try {
-      const result = await api.steamImport(key.trim() === "" ? null : key.trim());
-      setReport(result);
-      setKey("");
-      onNotice(`${result.added} games imported`);
-      setSteam(await api.steamSettings());
-      onChanged();
-    } catch (cause) {
-      onError(describeError(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  return (
-    <div className="mt-2">
-      <div className="rounded-md border border-surface-700 bg-surface-800/40 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-ink-100">Steam</span>
-            {steam?.hasSession ? (
-              <span className="text-xs text-ok">
-                signed in as {steam.persona ?? steam.steamId ?? "your account"}
-              </span>
-            ) : steam?.steamId ? (
-              <span className="text-xs text-ink-500">account known, no session</span>
-            ) : (
-              <span className="text-xs text-ink-500">not signed in</span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => void signIn()} disabled={busy !== null}>
-              {busy === "signin" ? "Waiting for the sign-in…" : "Sign in with Steam"}
-            </Button>
-            <Button onClick={() => void importLibrary()} disabled={busy !== null}>
-              {busy === "steam" ? "Importing…" : "Import library"}
-            </Button>
-            {(steam?.hasSession || steam?.steamId) && (
-              <Button variant="danger" onClick={() => void signOut()} disabled={busy !== null}>
-                Sign out
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] text-ink-500">
-            Web API key{" "}
-            <span className="normal-case text-ink-500">
-              {steam?.hasKey ? "(stored)" : "(optional)"}
-            </span>
-            <input
-              aria-label="Steam Web API key"
-              type="password"
-              value={key}
-              onChange={(event) => setKey(event.target.value)}
-              placeholder={steam?.hasKey ? "Replace the stored key…" : "Paste a key to import everything"}
-              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
-            />
-          </label>
-        </div>
-        <p className="mt-1 text-[11px] text-ink-500">
-          {steamId
-            ? "Signed in: Import library reads the whole account. The key below is only a fallback."
-            : "Sign in with Steam, then Import library reads the whole account — no key, no SteamDB. Without sign-in it imports what is installed here."}
-        </p>
-      </div>
-
-      {report && (
-        <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
-          <p className="font-medium text-ink-100">
-            {report.source}: {report.added} added · {report.skipped} already here ·{" "}
-            {report.failed} failed
-            {report.covers > 0 ? ` · ${report.covers} covers` : ""}
-          </p>
-          {report.errors.length > 0 && (
-            <ul className="mt-1 list-inside list-disc text-danger">
-              {report.errors.map((error) => (
-                <li key={error}>{error}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

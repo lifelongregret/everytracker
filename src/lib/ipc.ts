@@ -16,12 +16,10 @@ import type {
   FileImportPreview,
   FileImportReport,
   ImporterInfo,
-  LibraryImportReport,
   MediaType,
   ProviderDetails,
   ProviderInfo,
   SearchHit,
-  SteamSettings,
   NewCredit,
   NewEntry,
   Season,
@@ -90,23 +88,6 @@ export const api = {
     invoke<FileImportReport>("importer_commit", { importer, path }),
 
   // Whole store libraries
-  steamSettings: () => invoke<SteamSettings>("steam_settings"),
-
-  /** Opens Steam's OpenID page; resolves the SteamID64. */
-  steamSignIn: () => invoke<SteamSettings>("steam_sign_in"),
-
-  /** Opens Steam's login page in a window and keeps the session it produces. */
-  steamWebSignIn: () => invoke<SteamSettings>("steam_web_sign_in"),
-
-  steamWebSignOut: () => invoke<SteamSettings>("steam_web_sign_out"),
-
-  /**
-   * The whole Steam library when a Web API key is stored, otherwise what is
-   * installed on this machine.
-   */
-  steamImport: (key: string | null) =>
-    invoke<LibraryImportReport>("steam_import", { key }),
-
   /** Fetches portrait cover art for one game from SteamGridDB. */
   fetchGameCover: (entryId: number) => invoke<boolean>("fetch_game_cover", { entryId }),
 
