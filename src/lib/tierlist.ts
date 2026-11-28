@@ -27,7 +27,8 @@ export function buildTiers(entries: Entry[], mode: TierMode): TierRow[] {
       label: grade,
       entries: [],
     }));
-    const unrated: TierRow = { key: "none", label: "Unrated", entries: [] };
+    // A dash, not the word: the label column is narrow and "Unrated" overflows.
+    const unrated: TierRow = { key: "none", label: "–", entries: [] };
 
     for (const entry of entries) {
       if (entry.grade === null) {
@@ -49,7 +50,7 @@ export function buildTiers(entries: Entry[], mode: TierMode): TierRow[] {
       entries: [] as Entry[],
     };
   });
-  const unrated: TierRow = { key: "none", label: "Unrated", entries: [] };
+  const unrated: TierRow = { key: "none", label: "–", entries: [] };
 
   for (const entry of entries) {
     if (entry.rating === null) {

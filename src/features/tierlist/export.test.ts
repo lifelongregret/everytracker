@@ -20,7 +20,7 @@ const rows = [
   { key: "A", label: "A", entries: [] },
   {
     key: "none",
-    label: "Unrated",
+    label: "–",
     entries: [makeEntry({ id: 2, title: "Something & <Odd>", rating: null, grade: null })],
   },
 ];
@@ -40,7 +40,7 @@ describe("buildTierListSvg", () => {
 
     expect(svg).toContain(">S<");
     expect(svg).toContain(">A<");
-    expect(svg).toContain(">Unrated<");
+    expect(svg).toContain(">–<");
     expect(svg).toContain("Frieren (2023)");
     expect(svg).toContain("All media · tier list by grade");
     // The last wordmark in the document, bottom-right.

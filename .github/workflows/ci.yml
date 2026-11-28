@@ -89,7 +89,8 @@ jobs:
 
   bundle:
     name: Bundle (${{ matrix.os }})
-    # PRs get the fast Linux gate; full bundles build on main and on tags.
+    # PRs get the fast Linux gate; bundles build on main.
+    # macOS is not supported and is deliberately absent.
     if: github.event_name != 'pull_request'
     needs: linux-gate
     strategy:
@@ -98,10 +99,10 @@ jobs:
         include:
           - os: ubuntu-22.04
             artifact: linux
-          - os: macos-latest
-            artifact: macos
+            bundles: appimage,deb,rpm
           - os: windows-latest
             artifact: windows
+            bundles: nsis
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -130,7 +131,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build bundles
-        run: pnpm tauri build
+        # Explicit, so a platform config change cannot silently reintroduce the
+        # MSI or build something we do not publish.
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
 
       - uses: actions/upload-artifact@v7
         with:

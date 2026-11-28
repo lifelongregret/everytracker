@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=EveryTracker
+Comment=Track the games, books, movies and shows you own
+GenericName=Media Tracker
+Exec=everytracker
+Icon=io.github.lifelongregret.everytracker
+Terminal=false
+Type=Application
+Categories=Utility;GTK;
+Keywords=games;books;movies;shows;anime;library;tracker;tier;
+StartupWMClass=EveryTracker

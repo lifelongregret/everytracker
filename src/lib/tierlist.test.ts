@@ -14,7 +14,7 @@ describe("buildTiers", () => {
       "grade",
     );
 
-    expect(rows.map((row) => row.label)).toEqual(["S", "A", "B", "C", "F", "Unrated"]);
+    expect(rows.map((row) => row.label)).toEqual(["S", "A", "B", "C", "F", "–"]);
     expect(rows[0]?.entries.map((entry) => entry.id)).toEqual([2]);
     expect(rows[2]?.entries.map((entry) => entry.id)).toEqual([1]);
     expect(rows[5]?.entries.map((entry) => entry.id)).toEqual([3]);
@@ -37,7 +37,7 @@ describe("buildTiers", () => {
     // 7 is the third row after the star: 10, 9, 8, 7.
     expect(rows[3]?.label).toBe("7");
     expect(rows[3]?.entries.map((entry) => entry.id)).toEqual([2]);
-    expect(rows[10]).toMatchObject({ key: "none", label: "Unrated" });
+    expect(rows[10]).toMatchObject({ key: "none", label: "–" });
     expect(rows[10]?.entries.map((entry) => entry.id)).toEqual([3]);
   });
 

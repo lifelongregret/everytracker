@@ -8,6 +8,35 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-28
+
+Fixes for the first release.
+
+### Fixed
+
+- **Crash on Export, Import, Save as image and Choose file.** The native dialogs were opened from
+  the main thread, where the dialog plugin deadlocks against the event loop; with `panic = "abort"`
+  in release builds that ended the process. Those commands are now `async` and the dialog runs on
+  the blocking pool.
+- **White dropdowns.** WebKitGTK draws native selects light regardless of `background-color`; the
+  controls now declare `color-scheme` and are drawn by the app instead.
+- **The "Unrated" tier label overflowed its column** — it is now a dash.
+- **Steam lookups failed for age-gated or region-restricted apps** (GTA V Enhanced, for instance).
+  The store API is retried with other storefront regions, and if it still refuses, the public store
+  page's metadata supplies the title, description and header art.
+
+### Changed
+
+- **macOS support dropped.** No macOS builds, no macOS job in CI.
+- **Windows ships the NSIS installer only**; the MSI is gone.
+- **One checksum file per artifact** (`File.AppImage.sha256sum`) instead of a single list.
+- Tier labels and score are colour-coded blocks: the grade or score sets a filled background with
+  dark text, and the score ramps red at 1 to gold at 10.
+- The tab is called **TierList**.
+- The README is now: caution, screenshot, overview, install per package, build from source.
+
+## [1.0.0] - 2026-11-28
+
 ## [1.0.0] - 2026-11-28
 
 First release.

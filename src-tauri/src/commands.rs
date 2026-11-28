@@ -142,31 +142,20 @@ pub fn cover_data_urls(
 /// The dialog lives on this side so no arbitrary path has to cross IPC: the
 /// frontend supplies bytes and a suggested name, nothing else.
 #[tauri::command]
-pub fn export_tier_list(
+pub async fn export_tier_list(
     app: tauri::AppHandle,
     png_base64: String,
     suggested_name: String,
 ) -> Result<Option<String>> {
     use base64::Engine as _;
-    use tauri_plugin_dialog::DialogExt;
 
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(png_base64.as_bytes())
         .map_err(|error| Error::Validation(format!("the image could not be decoded: {error}")))?;
 
-    let Some(chosen) = app
-        .dialog()
-        .file()
-        .set_file_name(&suggested_name)
-        .add_filter("PNG image", &["png"])
-        .blocking_save_file()
-    else {
+    let Some(path) = pick_save(app, suggested_name, "PNG image", vec!["png"]).await? else {
         return Ok(None);
     };
-
-    let path = chosen
-        .into_path()
-        .map_err(|error| Error::Validation(format!("that destination is not usable: {error}")))?;
 
     std::fs::write(&path, bytes)?;
     Ok(Some(path.display().to_string()))
@@ -177,30 +166,25 @@ pub fn export_tier_list(
 /// `format` is `"json"` for a readable file or `"archive"` for a `.backlog` zip
 /// that carries the covers too. The dialog lives here so no path crosses IPC.
 #[tauri::command]
-pub fn export_library(
+pub async fn export_library(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     format: String,
 ) -> Result<Option<String>> {
-    use tauri_plugin_dialog::DialogExt;
-
     let archive = format == "archive";
     let extension = if archive { "backlog" } else { "json" };
     let suggested = format!("everytracker-{}.{extension}", stamp_for_name());
 
-    let Some(chosen) = app
-        .dialog()
-        .file()
-        .set_file_name(&suggested)
-        .add_filter("EveryTracker library", &["backlog", "json"])
-        .blocking_save_file()
+    let Some(path) = pick_save(
+        app.clone(),
+        suggested,
+        "EveryTracker library",
+        vec!["backlog", "json"],
+    )
+    .await?
     else {
         return Ok(None);
     };
-
-    let path = chosen
-        .into_path()
-        .map_err(|error| Error::Validation(format!("that destination is not usable: {error}")))?;
 
     let app_version = app.package_info().version.to_string();
 
@@ -589,30 +573,22 @@ pub fn importer_list() -> Result<Vec<ImporterInfo>> {
 /// When `path` is absent a native open dialog is shown; the chosen path comes
 /// back in the preview so the commit step does not ask twice.
 #[tauri::command]
-pub fn importer_preview(
+pub async fn importer_preview(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     importer: String,
     path: Option<String>,
 ) -> Result<Option<FileImportPreview>> {
-    use tauri_plugin_dialog::DialogExt;
-
     let importer = importers::find(&importer)?;
 
     let file = match path {
         Some(path) => std::path::PathBuf::from(path),
         None => {
-            let Some(chosen) = app
-                .dialog()
-                .file()
-                .add_filter("Export file", importer.extensions())
-                .blocking_pick_file()
-            else {
+            let extensions: Vec<&'static str> = importer.extensions().to_vec();
+            let Some(chosen) = pick_open(app, "Export file", extensions).await? else {
                 return Ok(None);
             };
             chosen
-                .into_path()
-                .map_err(|error| Error::Validation(format!("that file is not usable: {error}")))?
         }
     };
 
@@ -636,6 +612,65 @@ pub fn importer_commit(
             std::path::Path::new(&path),
         )
     })
+}
+
+// ------------------------------------------------------------------ dialogs
+
+/// Runs a native save dialog off the main thread.
+///
+/// The dialog plugin's blocking helpers must not run on the main thread: they
+/// deadlock against the event loop, and with `panic = "abort"` in release builds
+/// that ends the process. Commands that need a dialog are therefore `async` and
+/// push the dialog onto the blocking pool.
+async fn pick_save(
+    app: tauri::AppHandle,
+    suggested: String,
+    filter: &'static str,
+    extensions: Vec<&'static str>,
+) -> Result<Option<std::path::PathBuf>> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let chosen = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_file_name(suggested)
+            .add_filter(filter, &extensions)
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|error| Error::Internal(format!("the save dialog failed: {error}")))?;
+
+    chosen
+        .map(|path| {
+            path.into_path().map_err(|error| {
+                Error::Validation(format!("that destination is not usable: {error}"))
+            })
+        })
+        .transpose()
+}
+
+async fn pick_open(
+    app: tauri::AppHandle,
+    filter: &'static str,
+    extensions: Vec<&'static str>,
+) -> Result<Option<std::path::PathBuf>> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let chosen = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter(filter, &extensions)
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|error| Error::Internal(format!("the open dialog failed: {error}")))?;
+
+    chosen
+        .map(|path| {
+            path.into_path()
+                .map_err(|error| Error::Validation(format!("that file is not usable: {error}")))
+        })
+        .transpose()
 }
 
 fn stamp_for_name() -> String {

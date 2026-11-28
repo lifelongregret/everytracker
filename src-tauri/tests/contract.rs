@@ -163,14 +163,20 @@ fn command_names_match_the_frontend_contract() {
 
     for name in &expected {
         assert!(
-            source.contains(&format!("pub fn {name}(")),
+            source.contains(&format!("pub fn {name}("))
+                || source.contains(&format!("pub async fn {name}(")),
             "`{name}` is listed in contract/commands.json but not defined in commands.rs"
         );
     }
 
     let defined: Vec<String> = source
         .lines()
-        .filter_map(|line| line.strip_prefix("pub fn "))
+        .filter_map(|line| {
+            // Commands that open a native dialog are `async` so the dialog can run
+            // off the main thread; both forms are commands.
+            line.strip_prefix("pub fn ")
+                .or_else(|| line.strip_prefix("pub async fn "))
+        })
         .filter_map(|rest| rest.split('(').next())
         .map(str::to_string)
         .collect();

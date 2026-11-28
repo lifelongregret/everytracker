@@ -49,6 +49,16 @@
     height: 100%;
   }
 
+  html {
+    /* Makes native controls (select popups, scrollbars, date pickers) follow
+       the theme; without it WebKitGTK draws white dropdowns on a dark app. */
+    color-scheme: dark;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+
   body {
     margin: 0;
     background-color: var(--color-surface-950);
@@ -58,6 +68,17 @@
       sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* A native select ignores background colours on WebKit, so it is redrawn. */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236c7689' stroke-width='1.6'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.7rem;
+    padding-right: 1.6rem;
   }
 
   ::selection {

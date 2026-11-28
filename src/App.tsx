@@ -14,7 +14,7 @@ import type { AppStatus } from "./lib/types";
 type Tab = "tierlist" | "library" | "credits";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "tierlist", label: "Tier List" },
+  { id: "tierlist", label: "TierList" },
   { id: "library", label: "Library" },
   { id: "credits", label: "Credits" },
 ];

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Dropdown, GradeBadge, MediaIcon, ScoreBadge } from "../../components/ui";
+import { Button, Dropdown, GRADE_FILLS, GradeBadge, MediaIcon, ScoreBadge } from "../../components/ui";
 import { coverUrl } from "../../lib/covers";
-import { formatDate } from "../../lib/format";
+import { formatDate, scoreColour } from "../../lib/format";
 import { api } from "../../lib/ipc";
 import {
   CATEGORY_OPTIONS,
@@ -12,7 +12,7 @@ import {
 import { exportFileName, svgToPngBase64 } from "../../lib/rasterise";
 import { buildTiers, sortForTiers, tierHeading } from "../../lib/tierlist";
 import type { TierMode, TierRow } from "../../lib/tierlist";
-import type { Entry, MediaType, ShowCategory } from "../../lib/types";
+import type { Entry, Grade, MediaType, ShowCategory } from "../../lib/types";
 import { buildTierListSvg } from "./export";
 
 interface Props {
@@ -164,27 +164,30 @@ function TierRowView({
   coversDir: string | null;
   onOpenEntry: (entry: Entry) => void;
 }) {
-  const labelClass =
+  // Colour goes in the block, not the text: a filled tier label reads at a
+  // glance and keeps the letter dark and legible.
+  const fill =
     mode === "grade"
-      ? row.label === "S"
-        ? "text-gold-400"
-        : row.label === "A"
-          ? "text-ok"
-          : row.label === "B"
-            ? "text-info"
-            : row.label === "C"
-              ? "text-warn"
-              : row.label === "F"
-                ? "text-danger"
-                : "text-ink-500"
+      ? row.key === "none"
+        ? undefined
+        : GRADE_FILLS[row.label as Grade]
       : row.key === "none"
-        ? "text-ink-500"
-        : "text-ink-100";
+        ? undefined
+        : (scoreColour(Number(row.label === "★" ? 10 : row.label)) ?? undefined);
 
   return (
     <section className="flex gap-3">
-      <div className="flex w-14 shrink-0 items-center justify-center rounded-lg border border-surface-700 bg-surface-900">
-        <span className={`text-lg font-bold ${labelClass}`}>{row.label}</span>
+      <div
+        style={fill ? { backgroundColor: fill } : undefined}
+        className={`flex w-14 shrink-0 items-center justify-center rounded-lg border ${
+          fill ? "border-transparent" : "border-surface-700 bg-surface-900"
+        }`}
+      >
+        <span
+          className={`text-lg font-bold ${fill ? "text-[#141414]" : "text-ink-500"}`}
+        >
+          {row.label}
+        </span>
       </div>
 
       <div className="flex min-h-24 flex-1 flex-wrap gap-2 rounded-lg border border-surface-800 p-2">

@@ -61,3 +61,17 @@ export function formatDate(isoDate: string | null | undefined): string {
 export function formatTitleWithYear(title: string, releaseYear: number | null | undefined): string {
   return releaseYear ? `${title} (${releaseYear})` : title;
 }
+
+/**
+ * Colour for a score, from red at 1 to a shiny gold at 10.
+ *
+ * Hue walks 0° (red) to 45° (gold) so the ramp reads as a scale rather than a
+ * set of categories; the last step is brightened and glows.
+ */
+export function scoreColour(rating: number | null | undefined): string | null {
+  if (rating === null || rating === undefined) return null;
+  const clamped = Math.min(10, Math.max(1, rating));
+  const hue = ((clamped - 1) / 9) * 45;
+  const lightness = clamped === 10 ? 58 : 50;
+  return `hsl(${hue.toFixed(1)} 85% ${lightness}%)`;
+}

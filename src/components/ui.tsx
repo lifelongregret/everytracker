@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
+import { scoreColour } from "../lib/format";
 import type { Grade, MediaType, ShowCategory } from "../lib/types";
 
 /* ------------------------------------------------------------------ button */
@@ -89,41 +90,49 @@ export function Dropdown<T extends string>({
 
 /* ------------------------------------------------------------------ badges */
 
-/** Score badge: `8/10`, a bare star for 10, a muted dash when unrated. */
+/**
+ * Score badge: `8/10`, a bare star for 10, a muted dash when unrated.
+ *
+ * The colour lives in the badge background (red at 1 → gold at 10) and the text
+ * stays dark, so the number is legible on every step of the ramp.
+ */
 export function ScoreBadge({ rating }: { rating: number | null }) {
   const unrated = rating === null || rating === undefined;
   const perfect = rating === 10;
+  const background = scoreColour(rating) ?? undefined;
 
   return (
     <span
       title={unrated ? "Not rated" : `${rating} out of 10`}
-      className={`inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-xs font-semibold tabular-nums backdrop-blur-sm ${
-        unrated
-          ? "bg-black/55 text-white/45"
-          : perfect
-            ? "bg-black/60 text-[#f5c451]"
-            : "bg-black/60 text-white"
-      }`}
+      style={unrated ? undefined : { backgroundColor: background }}
+      className={`inline-flex h-6 min-w-9 items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums ${
+        unrated ? "bg-black/55 text-white/45" : "text-[#141414]"
+      } ${perfect ? "shadow-[0_0_10px_rgba(245,196,81,0.65)]" : ""}`}
     >
       {unrated ? "—" : perfect ? "★" : `${rating}/10`}
     </span>
   );
 }
 
-const GRADE_STYLES: Record<Grade, string> = {
-  S: "text-gold-400",
-  A: "text-ok",
-  B: "text-info",
-  C: "text-warn",
-  F: "text-danger",
+/**
+ * Grades are drawn on top of cover art, so these are fixed fills rather than
+ * theme tokens: they must stay legible over any photograph, in either theme.
+ */
+export const GRADE_FILLS: Record<Grade, string> = {
+  S: "#f5c451",
+  A: "#6ee7b7",
+  B: "#7dd3fc",
+  C: "#fcd34d",
+  F: "#fca5a5",
 };
 
 export function GradeBadge({ grade }: { grade: Grade | null }) {
   return (
     <span
       title={grade ? `Grade ${grade}` : "Not graded"}
-      className={`inline-flex h-6 w-6 items-center justify-center rounded-md bg-black/60 text-xs font-bold backdrop-blur-sm ${
-        grade ? GRADE_STYLES[grade] : "text-white/45"
+      style={grade ? { backgroundColor: GRADE_FILLS[grade] } : undefined}
+      className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${
+        grade ? "text-[#141414]" : "bg-black/55 text-white/45"
       }`}
     >
       {grade ?? "—"}

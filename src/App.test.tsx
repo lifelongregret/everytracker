@@ -85,7 +85,7 @@ describe("app shell", () => {
 
     await renderApp();
 
-    for (const label of ["Tier List", "Library", "Credits"]) {
+    for (const label of ["TierList", "Library", "Credits"]) {
       expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
     }
 
