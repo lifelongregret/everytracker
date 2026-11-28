@@ -3,6 +3,8 @@ import {
   Button,
   Dropdown,
   GradeBadge,
+  GridIcon,
+  ListIcon,
   MediaIcon,
   ScoreBadge,
   inputClass,
@@ -312,7 +314,7 @@ export function LibraryView({
                         : "text-ink-500 hover:bg-surface-800"
                     }`}
                   >
-                    {mode === "grid" ? "▦" : "☰"}
+                    {mode === "grid" ? <GridIcon /> : <ListIcon />}
                   </button>
                 ))}
               </div>

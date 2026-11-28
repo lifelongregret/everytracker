@@ -27,6 +27,7 @@ use crate::library_import::{self, LibraryImportReport};
 use crate::metadata::{self, Http, ProviderDetails, ProviderInfo, SearchHit};
 use crate::paths::AppPaths;
 use crate::steam_auth;
+use crate::steam_session;
 
 pub struct AppState {
     connection: Mutex<Connection>,
@@ -772,8 +773,103 @@ pub async fn steam_sign_in(
     })
 }
 
-/// Imports a Steam library: everything owned when a Web API key is available,
-/// otherwise what is installed on this machine.
+/// Opens Steam's own login page in a window and keeps the resulting session.
+///
+/// This is what makes a keyless full-library import possible: the store's own
+/// front end reads the owned-games list with this cookie, so the app can do the
+/// same as the signed-in user.
+#[tauri::command]
+pub async fn steam_web_sign_in(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SteamSettings> {
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+    const LABEL: &str = "steam-login";
+
+    if let Some(existing) = app.get_webview_window(LABEL) {
+        let _ = existing.close();
+    }
+
+    let window = WebviewWindowBuilder::new(
+        &app,
+        LABEL,
+        WebviewUrl::External(
+            steam_session::SIGN_IN_URL
+                .parse()
+                .map_err(|_| Error::Internal("bad Steam login URL".into()))?,
+        ),
+    )
+    .title("Sign in to Steam")
+    .inner_size(520.0, 760.0)
+    .center()
+    .build()
+    .map_err(|error| Error::Internal(format!("could not open the sign-in window: {error}")))?;
+
+    let handle = window.clone();
+    let cookie = tauri::async_runtime::spawn_blocking(move || {
+        let deadline = std::time::Instant::now() + steam_session::SIGN_IN_TIMEOUT;
+
+        while std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(1200));
+
+            let Ok(url) = "https://store.steampowered.com".parse() else {
+                break;
+            };
+            let Ok(cookies) = handle.cookies_for_url(url) else {
+                continue;
+            };
+
+            let jar: Vec<(String, String, String)> = cookies
+                .into_iter()
+                .map(|cookie| {
+                    (
+                        cookie.name().to_string(),
+                        cookie.value().to_string(),
+                        cookie.domain().unwrap_or_default().to_string(),
+                    )
+                })
+                .collect();
+
+            if let Some(header) = steam_session::session_header(&jar) {
+                return Some(header);
+            }
+
+            // Closing the window is how a user cancels.
+            if handle.cookies().is_err() {
+                break;
+            }
+        }
+
+        None
+    })
+    .await
+    .map_err(|error| Error::Internal(format!("the sign-in stopped: {error}")))?;
+
+    let _ = window.close();
+
+    let Some(cookie) = cookie else {
+        return Err(Error::Validation(
+            "Steam sign-in did not complete. Try again and finish the login page.".into(),
+        ));
+    };
+
+    steam_session::save_session(&cookie)?;
+
+    Ok(SteamSettings {
+        steam_id: state.with_connection(library_import::remembered_steam_id)?,
+        has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
+    })
+}
+
+/// Signs out of the stored Steam web session.
+#[tauri::command]
+pub fn steam_web_sign_out() -> Result<()> {
+    steam_session::clear_session()
+}
+
+/// Imports a Steam library: everything owned when a web session or a Web API key
+/// is available, otherwise what is installed on this machine.
 ///
 /// Steam has no OAuth equivalent for the owned-games endpoint, so the full list
 /// is not reachable from a sign-in alone. The fallback is honest about it in the
@@ -793,6 +889,22 @@ pub fn steam_import(
     let steam_id = state.with_connection(library_import::remembered_steam_id)?;
 
     state.with_connection(|connection| {
+        // A signed-in web session is the keyless route and covers the whole
+        // account, so it wins over everything else.
+        if let Some(cookie) = steam_session::load_session()? {
+            let cache = state.paths.data_dir().join("steam_applist.json");
+            let games = steam_session::owned_games(http()?, &cookie, steam_id.as_deref(), &cache)?;
+
+            return library_import::write_store_games(
+                connection,
+                &state.paths,
+                Some(http()?),
+                games,
+                true,
+                library_import::LibraryImportReport::new("Steam"),
+            );
+        }
+
         if let (Some(api_key), Some(steam_id)) = (
             metadata::get_key(library_import::STEAM_KEY_NAME)?,
             steam_id.filter(|id| !id.trim().is_empty()),

@@ -56,6 +56,8 @@
   "steam_import",
   "steam_settings",
   "steam_sign_in",
+  "steam_web_sign_in",
+  "steam_web_sign_out",
   "suggest_entries",
   "unlink_external_id",
   "update_custom_field",

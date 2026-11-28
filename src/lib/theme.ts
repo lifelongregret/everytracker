@@ -51,8 +51,8 @@ export function watchSystemTheme(onChange: () => void): () => void {
 
 /* ------------------------------------------------------------- font size */
 
-export const FONT_MIN = 12;
-export const FONT_MAX = 32;
+/** The slider moves between these, and nothing in between. */
+export const FONT_STEPS = [12, 18, 24, 32] as const;
 export const FONT_DEFAULT = 18;
 
 /** Anywhere in the 12–32px range; the slider picks whole pixels. */
@@ -62,9 +62,7 @@ const FONT_KEY = "everytracker.fontSize";
 
 export function loadFontSize(): FontSize {
   const stored = Number(storage()?.getItem(FONT_KEY));
-  return Number.isFinite(stored) && stored >= FONT_MIN && stored <= FONT_MAX
-    ? Math.round(stored)
-    : FONT_DEFAULT;
+  return FONT_STEPS.some((step) => step === stored) ? stored : FONT_DEFAULT;
 }
 
 /**

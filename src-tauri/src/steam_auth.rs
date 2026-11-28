@@ -324,7 +324,7 @@ pub fn installed_games() -> Vec<LocalSteamGame> {
 ///
 /// Proton proper is "Proton 9.0" or "Proton Experimental"; "Proton Bus
 /// Simulator" is a game and must survive this.
-fn is_tool(title: &str) -> bool {
+pub fn is_tool(title: &str) -> bool {
     let lower = title.to_lowercase();
 
     if lower.starts_with("steam linux runtime")

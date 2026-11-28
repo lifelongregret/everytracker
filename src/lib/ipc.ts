@@ -95,6 +95,11 @@ export const api = {
   /** Opens Steam's OpenID page; resolves the SteamID64. */
   steamSignIn: () => invoke<SteamSettings>("steam_sign_in"),
 
+  /** Opens Steam's login page in a window and keeps the session it produces. */
+  steamWebSignIn: () => invoke<SteamSettings>("steam_web_sign_in"),
+
+  steamWebSignOut: () => invoke<void>("steam_web_sign_out"),
+
   /**
    * The whole Steam library when a Web API key is stored, otherwise what is
    * installed on this machine.

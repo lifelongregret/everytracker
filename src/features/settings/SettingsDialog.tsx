@@ -5,7 +5,7 @@ import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
-import { FONT_MAX, FONT_MIN } from "../../lib/theme";
+import { FONT_STEPS } from "../../lib/theme";
 import type { FontSize, Theme } from "../../lib/theme";
 import type {
   AppStatus,
@@ -136,14 +136,20 @@ export function SettingsDialog({
           <input
             type="range"
             aria-label="Text size"
-            min={FONT_MIN}
-            max={FONT_MAX}
+            min={0}
+            max={FONT_STEPS.length - 1}
             step={1}
-            value={fontSize}
-            onChange={(event) => onFontSize(Number(event.target.value))}
+            value={Math.max(0, FONT_STEPS.indexOf(fontSize as (typeof FONT_STEPS)[number]))}
+            onChange={(event) => onFontSize(FONT_STEPS[Number(event.target.value)] ?? FONT_STEPS[1])}
             className="slider h-1.5 w-56 cursor-pointer appearance-none rounded-full"
           />
-          <span className="w-12 shrink-0 text-xs tabular-nums text-ink-300">{fontSize}px</span>
+          <span className="flex w-20 shrink-0 justify-between text-[10px] tabular-nums text-ink-500">
+            {FONT_STEPS.map((step) => (
+              <span key={step} className={step === fontSize ? "text-ink-100" : ""}>
+                {step}
+              </span>
+            ))}
+          </span>
         </div>
 
         <p className="mt-2 text-xs text-ink-500">
@@ -899,7 +905,7 @@ function StoreLibrariesSection({
     setBusy("signin");
     setReport(null);
     try {
-      const signed = await api.steamSignIn();
+      const signed = await api.steamWebSignIn();
       setSteam(signed);
       setSteamId(signed.steamId);
       onNotice("Signed in to Steam");
@@ -941,7 +947,7 @@ function StoreLibrariesSection({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void signIn()} disabled={busy !== null}>
-              {busy === "signin" ? "Waiting for the browser…" : "Sign in with Steam"}
+              {busy === "signin" ? "Waiting for the sign-in…" : "Sign in with Steam"}
             </Button>
             <Button onClick={() => void importLibrary()} disabled={busy !== null}>
               {busy === "steam" ? "Importing…" : "Import library"}
@@ -967,8 +973,8 @@ function StoreLibrariesSection({
         </div>
         <p className="mt-1 text-[11px] text-ink-500">
           {steamId
-            ? "Signed in. Without a key this imports the games installed here; a key adds the rest of the account."
-            : "Sign in first: without a key this imports the games installed here, with one it imports everything owned."}
+            ? "Signed in: Import library reads the whole account. The key below is only a fallback."
+            : "Sign in with Steam, then Import library reads the whole account — no key, no SteamDB. Without sign-in it imports what is installed here."}
         </p>
       </div>
 

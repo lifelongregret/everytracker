@@ -8,6 +8,32 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-29
+
+### Added
+
+- **A keyless, complete Steam import.** "Sign in with Steam" now opens Steam's own login page in a
+  window; once the sign-in finishes, the app keeps that session and "Import library" reads the
+  whole owned library the same way the store itself does — names and hours included, no API key.
+  If Steam answers with only app ids, the public app list fills the names in (cached for a week).
+  Both routes are tried; the local install scan remains the fallback when not signed in.
+
+### Changed
+
+- **The grid button is four tiles**, drawn as an SVG, instead of the `▦` glyph that turned into
+  noise at 14px. The list button is three bars for the same reason.
+- **Text size is a stepped slider**: 12, 18, 24, 32 — discrete stops, with the scale printed
+  underneath.
+
+### Notes
+
+- Steam has no API for this, so the session cookie is read from the app's own webview, the same
+  cookie the store's front end uses. It lives in the OS keyring and is never written to the
+  database or an export. SteamDB was not used: it has no API, and its terms forbid automated
+  access.
+
+## [1.6.0] - 2026-11-29
+
 ## [1.6.0] - 2026-11-29
 
 ### Changed

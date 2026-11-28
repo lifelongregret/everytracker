@@ -18,6 +18,7 @@ pub mod library_import;
 pub mod metadata;
 pub mod paths;
 pub mod steam_auth;
+pub mod steam_session;
 pub mod timeutil;
 
 use tauri::Manager;
@@ -157,6 +158,8 @@ pub fn run() {
             commands::importer_commit,
             commands::steam_settings,
             commands::steam_sign_in,
+            commands::steam_web_sign_in,
+            commands::steam_web_sign_out,
             commands::steam_import,
             commands::fetch_game_cover,
             commands::set_steamgriddb_key,

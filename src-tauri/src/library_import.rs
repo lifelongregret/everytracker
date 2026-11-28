@@ -24,7 +24,7 @@ pub struct LibraryImportReport {
 }
 
 impl LibraryImportReport {
-    fn new(source: &str) -> Self {
+    pub fn new(source: &str) -> Self {
         Self {
             source: source.to_string(),
             added: 0,
@@ -46,11 +46,11 @@ impl LibraryImportReport {
 /// A game from a store, before it becomes an entry.
 #[derive(Debug)]
 pub struct StoreGame {
-    title: String,
-    external_id: String,
-    source: &'static str,
-    played_minutes: Option<i64>,
-    cover_url: Option<String>,
+    pub title: String,
+    pub external_id: String,
+    pub source: &'static str,
+    pub played_minutes: Option<i64>,
+    pub cover_url: Option<String>,
 }
 
 // ------------------------------------------------------------------- steam
@@ -130,7 +130,7 @@ pub fn import_steam(
     fetch_covers: bool,
 ) -> Result<LibraryImportReport> {
     let games = steam_games(http, key, steam_id)?;
-    write_games(
+    write_store_games(
         conn,
         paths,
         Some(http),
@@ -165,7 +165,7 @@ fn already_present(conn: &Connection, game: &StoreGame) -> Result<bool> {
     Ok(by_title.is_some())
 }
 
-fn write_games(
+pub fn write_store_games(
     conn: &Connection,
     paths: &AppPaths,
     http: Option<&dyn Http>,
@@ -280,7 +280,7 @@ pub fn import_local_steam(
         .collect();
 
     // No HTTP client: the local scan has no artwork to fetch.
-    write_games(
+    write_store_games(
         conn,
         paths,
         None,

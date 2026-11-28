@@ -56,6 +56,8 @@ const { apiMock } = vi.hoisted(() => {
       importerCommit: command(),
       steamSettings: command(),
       steamSignIn: command(),
+      steamWebSignIn: command(),
+      steamWebSignOut: command(),
       steamImport: command(),
       fetchGameCover: command(),
       setSteamgriddbKey: command(),
@@ -188,13 +190,13 @@ describe("app shell", () => {
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
-    apiMock.steamSignIn.mockResolvedValue({ steamId: "76561198000000000", hasKey: false });
+    apiMock.steamWebSignIn.mockResolvedValue({ steamId: "76561198000000000", hasKey: false });
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
     await userEvent.click(await screen.findByRole("button", { name: "Sign in with Steam" }));
 
-    expect(apiMock.steamSignIn).toHaveBeenCalled();
+    expect(apiMock.steamWebSignIn).toHaveBeenCalled();
     expect(await screen.findByText(/signed in/)).toBeInTheDocument();
     // No SteamID field to fill in any more.
     expect(screen.queryByLabelText("SteamID64")).not.toBeInTheDocument();
@@ -216,11 +218,15 @@ describe("app shell", () => {
 
     const slider = screen.getByLabelText("Text size") as HTMLInputElement;
     expect(slider.type).toBe("range");
-    expect(slider.min).toBe("12");
-    expect(slider.max).toBe("32");
+    // Four steps: 12, 18, 24, 32.
+    expect(slider.min).toBe("0");
+    expect(slider.max).toBe("3");
 
-    fireEvent.change(slider, { target: { value: "24" } });
+    fireEvent.change(slider, { target: { value: "2" } });
     expect(document.documentElement.style.fontSize).toBe("24px");
+
+    fireEvent.change(slider, { target: { value: "3" } });
+    expect(document.documentElement.style.fontSize).toBe("32px");
   });
 
   it("says a key is needed, in yellow, for the providers that need one", async () => {

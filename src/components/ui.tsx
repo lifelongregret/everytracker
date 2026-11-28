@@ -157,6 +157,28 @@ export function GradeBadge({ grade }: { grade: Grade | null }) {
 
 /* ------------------------------------------------------------------- icons */
 
+/** Four rounded tiles: a grid at 14px is illegible as a glyph. */
+export function GridIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
+      <rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.4" />
+      <rect x="9" y="1.5" width="5.5" height="5.5" rx="1.4" />
+      <rect x="1.5" y="9" width="5.5" height="5.5" rx="1.4" />
+      <rect x="9" y="9" width="5.5" height="5.5" rx="1.4" />
+    </svg>
+  );
+}
+
+export function ListIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
+      <rect x="1.5" y="2" width="13" height="2" rx="1" />
+      <rect x="1.5" y="7" width="13" height="2" rx="1" />
+      <rect x="1.5" y="12" width="13" height="2" rx="1" />
+    </svg>
+  );
+}
+
 /**
  * One glyph per media type. Anime and TV share the `show` type but must stay
  * distinguishable on a mixed grid, so they get different marks.
