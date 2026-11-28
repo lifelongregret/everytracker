@@ -35,3 +35,13 @@ Things worth reporting:
 ## Supported versions
 
 Only the latest release receives security fixes while the project is pre-1.0.
+
+## Known accepted advisories
+
+Dependencies are audited in CI with `cargo deny` and monitored by Dependabot. The following are
+known and accepted, with the reasoning, so a report about them is not a surprise:
+
+- **`glib` < 0.20 — unsoundness in `VariantStrIter`** (`GHSA-wrw7-89jp-8q8g`). No patched release
+  exists; the fix lands in gtk-rs 0.20, which Tauri's Linux stack does not use yet. EveryTracker
+  never calls glib directly, so exposure is limited to the webview runtime. Revisit when Tauri
+  moves to the newer gtk-rs.

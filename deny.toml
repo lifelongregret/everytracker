@@ -6,15 +6,6 @@
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-  # quick-xml 0.38.4 is pinned by plist 1.8.0, which Tauri depends on for plist
-  # handling. All three are denial-of-service issues while parsing XML; the app
-  # never parses untrusted XML at runtime, and no fixed quick-xml is reachable
-  # through plist yet. Revisit when plist allows quick-xml >= 0.41.
-  "RUSTSEC-2026-0009",
-  "RUSTSEC-2026-0194",
-  "RUSTSEC-2026-0195",
-]
 
 [licenses]
 version = 2
