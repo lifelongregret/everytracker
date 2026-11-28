@@ -8,6 +8,17 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.9] - 2026-11-29
+
+### Fixed
+
+- **"Access Denied" from Steam's edge on the sign-in page.** Steam's Akamai layer refuses
+  WebKitGTK's default user agent, so the window now sends a plain desktop Chrome agent, and it opens
+  the community login page — the one that sets cookies for both `steamcommunity.com` and
+  `steampowered.com` — instead of the store's.
+
+## [1.7.8] - 2026-11-29
+
 ## [1.7.8] - 2026-11-29
 
 ### Fixed

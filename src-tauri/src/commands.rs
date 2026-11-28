@@ -811,6 +811,7 @@ pub async fn steam_web_sign_in(
     .title("Sign in to Steam")
     .inner_size(520.0, 760.0)
     .center()
+    .user_agent(steam_session::SIGN_IN_USER_AGENT)
     .build()
     .map_err(|error| Error::Internal(format!("could not open the sign-in window: {error}")))?;
 

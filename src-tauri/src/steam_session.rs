@@ -19,7 +19,14 @@ use crate::library_import::StoreGame;
 use crate::metadata::Http;
 
 pub const SESSION_KEY: &str = "steam-session";
-pub const SIGN_IN_URL: &str = "https://store.steampowered.com/login/";
+/// The community login page: it sets cookies for both `steamcommunity.com` and
+/// `steampowered.com`, and it is the one Steam's own tools use.
+pub const SIGN_IN_URL: &str = "https://steamcommunity.com/login/home/";
+
+/// Steam's edge (Akamai) refuses WebKitGTK's default agent on some pages. A
+/// plain desktop Chrome agent is what a browser would send anyway.
+pub const SIGN_IN_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
+     (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 /// Cookies worth keeping: everything scoped to Steam's own domains.
 /// `steamLoginSecure` is `<steamid>%7C<token>`, so the account id rides along.
