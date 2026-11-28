@@ -20,6 +20,13 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
   the provider that suggested it: description, release year, category, credits, seasons and episodes
   and the cover. If that fetch fails the entry still exists, and the app says so.
 
+### Fixed
+
+- **The suggestion list was clipped by the dialog.** It is now drawn in a portal at fixed
+  coordinates, so it floats over the dialog and its footer, flips upwards when the window ends
+  below the field, and stays glued to the field on scroll and resize. Escape closes the list, not
+  the dialog.
+
 ### Changed
 
 - **The add dialog is type first, then title.** The type decides who is asked, so it comes before the

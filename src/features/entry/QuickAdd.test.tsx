@@ -73,6 +73,33 @@ describe("QuickAdd", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
+  it("draws the list outside the dialog, so the footer cannot clip it", async () => {
+    const user = userEvent.setup();
+    renderQuickAdd();
+
+    await user.type(screen.getByLabelText("Title"), "had");
+    const list = await screen.findByRole("listbox");
+
+    // A portal at the end of <body> is what keeps it from being cut off by the
+    // dialog's scrolling body.
+    expect(list.parentElement).toBe(document.body);
+    expect(screen.getByRole("dialog")).not.toContainElement(list);
+  });
+
+  it("closes the list on Escape without closing the dialog", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderQuickAdd({ onClose });
+
+    await user.type(screen.getByLabelText("Title"), "had");
+    await screen.findByRole("listbox");
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("creates the entry and fills it from the provider that suggested it", async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();

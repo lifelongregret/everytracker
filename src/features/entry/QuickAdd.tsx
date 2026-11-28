@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { api } from "../../lib/ipc";
@@ -40,17 +41,33 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  /**
+   * The list is drawn in a portal with fixed coordinates: inside the dialog it
+   * would be clipped by the scrollable body and covered by the footer.
+   */
+  const [placement, setPlacement] = useState<{
+    left: number;
+    width: number;
+    top: number | null;
+    bottom: number | null;
+    maxHeight: number;
+  } | null>(null);
 
   useEffect(() => {
     input.current?.focus();
-    void api.metadataProviders().then(setProviders).catch(() => setProviders([]));
+    void api
+      .metadataProviders()
+      .then(setProviders)
+      .catch(() => setProviders([]));
   }, []);
 
   // A type with no usable provider is worth saying out loud rather than silently
   // returning nothing.
   const searchable = useMemo(() => {
     const usable = providers.filter(
-      (provider) => provider.mediaTypes.includes(mediaType) && (!provider.requiresKey || provider.hasKey),
+      (provider) =>
+        provider.mediaTypes.includes(mediaType) && (!provider.requiresKey || provider.hasKey),
     );
     return usable.length > 0;
   }, [providers, mediaType]);
@@ -85,6 +102,56 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
       clearTimeout(timer);
     };
   }, [title, mediaType, providers.length]);
+
+  // Keep the portalled list glued to the field, and open upwards when the
+  // window ends below it.
+  useEffect(() => {
+    if (!open) {
+      setPlacement(null);
+      return;
+    }
+
+    function measure() {
+      const field = input.current;
+      if (!field) return;
+
+      const rect = field.getBoundingClientRect();
+      const below = window.innerHeight - rect.bottom - 12;
+      const above = rect.top - 12;
+      const flip = below < 200 && above > below;
+      const room = Math.max(120, Math.min(352, flip ? above - 8 : below - 8));
+
+      setPlacement({
+        left: rect.left,
+        width: rect.width,
+        top: flip ? null : rect.bottom + 6,
+        bottom: flip ? window.innerHeight - rect.top + 6 : null,
+        maxHeight: room,
+      });
+    }
+
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [open, suggestions.length]);
+
+  // A click anywhere else dismisses the list, the way a real combobox does.
+  useEffect(() => {
+    if (!open) return;
+
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (list.current?.contains(target) || input.current?.contains(target)) return;
+      setOpen(false);
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
 
   function pick(hit: SearchHit) {
     setChosen(hit);
@@ -233,7 +300,9 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
                   event.preventDefault();
                   pick(suggestions[active]!);
                 } else if (event.key === "Escape" && open) {
+                  // Close the list only; the dialog's own Escape must not fire.
                   event.preventDefault();
+                  event.stopPropagation();
                   setOpen(false);
                 } else if (event.key === "Enter") {
                   event.preventDefault();
@@ -245,39 +314,51 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
             />
           </label>
 
-          {open && (
-            <ul
-              id="quick-add-suggestions"
-              role="listbox"
-              className="absolute z-20 mt-2 max-h-[22rem] w-full overflow-y-auto rounded-xl border border-surface-600 bg-surface-800 py-1.5 shadow-2xl shadow-black/70"
-            >
-              {suggestions.map((hit, index) => (
-                <li
-                  key={`${hit.provider}-${hit.externalId}`}
-                  role="option"
-                  aria-selected={index === active}
-                  // Picked on mousedown so the input keeps focus and the list
-                  // does not close before the click lands.
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    pick(hit);
-                  }}
-                  onMouseEnter={() => setActive(index)}
-                  className={`flex cursor-pointer items-baseline gap-3 px-3.5 py-2.5 text-left text-sm ${
-                    index === active ? "bg-surface-700 text-ink-100" : "text-ink-300"
-                  }`}
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {hit.title}
-                    {hit.year ? <span className="text-ink-500"> ({hit.year})</span> : null}
-                  </span>
-                  <span className="shrink-0 text-[11px] uppercase tracking-wide text-ink-500">
-                    {hit.provider}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {open &&
+            placement &&
+            createPortal(
+              <ul
+                id="quick-add-suggestions"
+                ref={list}
+                role="listbox"
+                style={{
+                  position: "fixed",
+                  left: placement.left,
+                  width: placement.width,
+                  top: placement.top ?? undefined,
+                  bottom: placement.bottom ?? undefined,
+                  maxHeight: placement.maxHeight,
+                }}
+                className="z-[60] overflow-y-auto rounded-xl border border-surface-600 bg-surface-800 py-1.5 shadow-2xl shadow-black/70"
+              >
+                {suggestions.map((hit, index) => (
+                  <li
+                    key={`${hit.provider}-${hit.externalId}`}
+                    role="option"
+                    aria-selected={index === active}
+                    // Picked on mousedown so the input keeps focus and the list
+                    // does not close before the click lands.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      pick(hit);
+                    }}
+                    onMouseEnter={() => setActive(index)}
+                    className={`flex cursor-pointer items-baseline gap-3 px-3.5 py-2.5 text-left text-sm ${
+                      index === active ? "bg-surface-700 text-ink-100" : "text-ink-300"
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {hit.title}
+                      {hit.year ? <span className="text-ink-500"> ({hit.year})</span> : null}
+                    </span>
+                    <span className="shrink-0 text-[11px] uppercase tracking-wide text-ink-500">
+                      {hit.provider}
+                    </span>
+                  </li>
+                ))}
+              </ul>,
+              document.body,
+            )}
         </div>
       </div>
 
