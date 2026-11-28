@@ -49,6 +49,7 @@
   "set_provider_key",
   "set_season_status",
   "set_season_watched",
+  "suggest_entries",
   "unlink_external_id",
   "update_custom_field",
   "update_entry"

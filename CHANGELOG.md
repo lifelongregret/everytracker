@@ -8,17 +8,40 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-28
+
+### Added
+
+- **Type-ahead in the add box.** Typing a title asks every provider that can answer for that media
+  type — Steam for games, Open Library for books, AniList and TMDB for shows, TMDB for movies — and
+  shows the matches in a dropdown under the field. Arrow keys and Enter work, and there are up to a
+  dozen suggestions, scrolled.
+- **Picking a suggestion fills the entry in.** One step creates the entry and pulls the details from
+  the provider that suggested it: description, release year, category, credits, seasons and episodes
+  and the cover. If that fetch fails the entry still exists, and the app says so.
+
+### Changed
+
+- **The add dialog is type first, then title.** The type decides who is asked, so it comes before the
+  name, and the release year field is gone: it arrives with the metadata instead of being typed.
+
+## [1.0.2] - 2026-11-28
+
 ## [1.0.2] - 2026-11-28
 
 ### Changed
 
 - **Keyboard shortcuts removed**, from the app and from the README. Every action has a visible
   control. Dialogs still close with `Esc`, and forms still submit with `Enter`.
-- **New grade and score colours**, on a green-to-red ramp: F green, C yellow, B amber, A orange,
-  S vivid red. S and a score of 10 glow.
-- **Ten is written `10/10` again**, in the grid, the list, the editor and the exported image.
+- **New grade and score colours** on a green-to-red ramp — F green, C yellow, B amber, A orange,
+  S vivid red — applied as filled blocks with dark text, on cover badges, tier rows and the exported
+  image. S and a score of 10 glow.
+- **Ten is written `10/10` again** in the grid, the list, the editor, the tier row and the export.
 
-## [1.0.1] - 2026-11-28
+### Removed
+
+- The Flatpak manifest: it needed a sandboxed build and a ~1 GB SDK download per run for a package
+  the AppImage already covers.
 
 ## [1.0.1] - 2026-11-28
 
@@ -39,21 +62,14 @@ Fixes for the first release.
 
 ### Changed
 
-- **Keyboard shortcuts are gone.** Every action is a visible control; nothing is hidden behind a
-  key combination. (`Mod+K`, `Mod+N`, `Mod+1..3` removed.)
-- **Grades and scores are colour-coded** on a green-to-red ramp — F green, C yellow, B amber,
-  A orange, S red — with S and 10/10 glowing. Ten is written `10/10` again instead of a star.
 - **macOS support dropped.** No macOS builds, no macOS job in CI.
 - **Windows ships the NSIS installer only**; the MSI is gone.
 - **One checksum file per artifact** (`File.AppImage.sha256sum`) instead of a single list.
-- Tier labels and score are colour-coded blocks: the grade or score sets a filled background with
-  dark text, and the score ramps red at 1 to gold at 10.
 - The tab is called **TierList**.
 - The README is now: caution, screenshot, overview, install per package, build from source.
 
 ## [1.0.0] - 2026-11-28
 
-## [1.0.0] - 2026-11-28
 
 First release.
 

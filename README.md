@@ -30,6 +30,9 @@ library is a single SQLite file on your own disk.
   one media type or all of them, and sortable.
 - **Two views.** A cover grid, and a dense list with inline status and rating editing and bulk
   actions.
+- **Type-ahead add.** Start typing a title and the suggested matches appear from the catalogue for
+  that media type; picking one creates the entry and fills it in — description, year, credits, cover
+  and, for shows, the seasons and episodes.
 - **Metadata from the web, optional.** Open Library (books), AniList (anime), Steam (games) and
   TMDB (movies and shows, needs a free key). Search, preview a field-by-field diff, then take only
   what you want.
@@ -76,22 +79,6 @@ sudo apt install ./EveryTracker_1.0.1_amd64.deb
 ```bash
 sudo dnf install ./EveryTracker-1.0.1-1.x86_64.rpm
 ```
-
-**Flatpak** — build and install from the manifest in [`flatpak/`](flatpak):
-
-```bash
-flatpak install --user flathub org.gnome.Platform//48 org.gnome.Sdk//48 \
-  org.freedesktop.Sdk.Extension.rust-stable//48 org.freedesktop.Sdk.Extension.node22//48
-
-flatpak-builder --user --install --force-clean --share=network \
-  --state-dir=.flatpak-builder build-dir \
-  flatpak/io.github.lifelongregret.everytracker.yml
-
-flatpak run io.github.lifelongregret.everytracker
-```
-
-`--share=network` is needed because the sandbox has no network during a build and both package
-managers fetch their dependencies.
 
 ### Windows
 

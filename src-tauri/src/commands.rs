@@ -347,6 +347,15 @@ pub fn metadata_search(
     provider.search(http()?, query.trim(), media_type, key.as_deref())
 }
 
+/// Type-ahead for the add box: every provider that can answer, in one list.
+#[tauri::command]
+pub fn suggest_entries(
+    media_type: crate::db::models::MediaType,
+    query: String,
+) -> Result<Vec<SearchHit>> {
+    Ok(metadata::suggest(http()?, media_type, &query, 12))
+}
+
 #[tauri::command]
 pub fn metadata_preview(
     state: State<'_, AppState>,

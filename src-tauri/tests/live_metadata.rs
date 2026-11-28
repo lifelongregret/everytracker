@@ -93,3 +93,45 @@ fn anilist_still_answers_the_way_we_parse() {
     assert!(!details.title.is_empty());
     assert!(details.cover_url.is_some());
 }
+
+#[test]
+#[ignore = "hits the network; run manually"]
+fn suggestions_come_back_for_every_type_that_has_a_keyless_provider() {
+    use everytracker_lib::metadata::suggest;
+
+    let http = ReqwestHttp::new().unwrap();
+
+    let games = suggest(&http, MediaType::Game, "hades", 12);
+    println!(
+        "games: {:?}",
+        games
+            .iter()
+            .map(|hit| hit.title.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert!(!games.is_empty());
+    assert!(games.iter().all(|hit| hit.provider == "steam"));
+
+    let books = suggest(&http, MediaType::Book, "piranesi", 12);
+    println!(
+        "books: {:?}",
+        books
+            .iter()
+            .map(|hit| hit.title.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert!(!books.is_empty());
+
+    let shows = suggest(&http, MediaType::Show, "frieren", 12);
+    println!(
+        "shows: {:?}",
+        shows
+            .iter()
+            .map(|hit| hit.title.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert!(!shows.is_empty());
+
+    // Two characters is the floor; one is not worth a request.
+    assert!(suggest(&http, MediaType::Game, "h", 12).is_empty());
+}

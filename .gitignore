@@ -16,6 +16,13 @@ dist-ssr
 
 # Rust
 src-tauri/target
+
+# Built installers copied to the project root for local testing
+*.AppImage
+*.deb
+*.rpm
+*.exe
+*.msi
 src-tauri/gen/schemas
 
 # Machine-local cargo configuration (proxy settings, private registries)

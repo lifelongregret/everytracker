@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { describeError } from "./lib/errors";
 import { api } from "./lib/ipc";
 import { EntryEditor } from "./features/entry/EntryEditor";
+import { QuickAdd } from "./features/entry/QuickAdd";
 import { LibraryView } from "./features/library/LibraryView";
 import { TierListView } from "./features/tierlist/TierListView";
 import { CreditsView } from "./features/credits/CreditsView";
@@ -133,7 +134,16 @@ export default function App() {
         {tab === "credits" && <CreditsView version={status?.appVersion ?? "0.0.0"} />}
       </main>
 
-      {editor.open && (
+      {editor.open && editor.entryId === null && (
+        <QuickAdd
+          onClose={() => setEditor({ open: false, entryId: null })}
+          onCreated={onSaved}
+          onNotice={(message) => notify(message)}
+          onError={reportError}
+        />
+      )}
+
+      {editor.open && editor.entryId !== null && (
         <EntryEditor
           entryId={editor.entryId}
           coversDir={status?.coversDir ?? null}

@@ -372,6 +372,63 @@ pub fn text_or_value(value: &serde_json::Value) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Search every provider that can answer for this media type.
+///
+/// Used by the quick-add box: a handful of providers is what makes the
+/// suggestions usable ("Grand Theft Auto" from Steam, a book from Open Library).
+/// A provider that fails or has no key is skipped rather than failing the whole
+/// list, and duplicates across providers collapse to one row.
+pub fn suggest(
+    http: &dyn Http,
+    media_type: MediaType,
+    query: &str,
+    limit: usize,
+) -> Vec<SearchHit> {
+    let query = query.trim();
+    if query.len() < 2 {
+        return Vec::new();
+    }
+
+    let mut hits: Vec<SearchHit> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    for provider in all() {
+        if !provider.media_types().contains(&media_type) {
+            continue;
+        }
+
+        let key = if provider.requires_key() {
+            match get_key(provider.id()) {
+                Ok(Some(key)) => Some(key),
+                // No key: nothing this provider can do, and nothing worth saying.
+                _ => continue,
+            }
+        } else {
+            None
+        };
+
+        respect_rate_limit(*provider);
+
+        let Ok(found) = provider.search(http, query, media_type, key.as_deref()) else {
+            continue;
+        };
+
+        for hit in found {
+            let fingerprint = (hit.title.to_lowercase(), hit.year, hit.provider.clone());
+            if seen.insert(fingerprint) {
+                hits.push(hit);
+            }
+        }
+
+        if hits.len() >= limit {
+            break;
+        }
+    }
+
+    hits.truncate(limit);
+    hits
+}
+
 /// Fills gaps a provider's detail payload leaves, using what search already knew.
 pub fn with_year_hint(mut details: ProviderDetails, year_hint: Option<i64>) -> ProviderDetails {
     if details.release_year.is_none() {

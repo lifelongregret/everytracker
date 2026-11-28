@@ -119,6 +119,7 @@ pub fn run() {
             commands::metadata_providers,
             commands::metadata_search,
             commands::metadata_preview,
+            commands::suggest_entries,
             commands::metadata_apply,
             commands::set_provider_key,
             commands::clear_provider_key,

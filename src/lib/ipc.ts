@@ -93,6 +93,10 @@ export const api = {
   metadataSearch: (provider: string, query: string, mediaType: MediaType) =>
     invoke<SearchHit[]>("metadata_search", { provider, query, mediaType }),
 
+  /** Suggestions for the add box, merged across every provider for that type. */
+  suggestEntries: (mediaType: MediaType, query: string) =>
+    invoke<SearchHit[]>("suggest_entries", { mediaType, query }),
+
   metadataPreview: (
     provider: string,
     externalId: string,
