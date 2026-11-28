@@ -28,8 +28,105 @@ pub const SIGN_IN_URL: &str = "https://steamcommunity.com/login/home/";
 pub const SIGN_IN_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
      (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-/// Cookies worth keeping: everything scoped to Steam's own domains.
-/// `steamLoginSecure` is `<steamid>%7C<token>`, so the account id rides along.
+/// A cookie jar, kept as `(name, value, domain)` triples.
+///
+/// Steam keeps **separate** `steamLoginSecure` cookies for `steampowered.com`
+/// and `steamcommunity.com`, with different values. Sending the community's to
+/// the store (or the other way around) is refused, so the header is built per
+/// host rather than once for everything.
+#[derive(Debug, Clone, Default)]
+pub struct Jar {
+    pub cookies: Vec<(String, String, String)>,
+}
+
+impl Jar {
+    pub fn from_cookies(cookies: Vec<(String, String, String)>) -> Self {
+        let usable = cookies
+            .into_iter()
+            .filter(|(name, value, domain)| {
+                !value.is_empty() && (domain.contains("steam") || name.starts_with("steam"))
+            })
+            .collect();
+
+        Self { cookies: usable }
+    }
+
+    /// Cookies whose domain covers `host`, one per name.
+    pub fn header_for(&self, host: &str) -> Option<String> {
+        let mut seen = std::collections::HashSet::new();
+        let mut parts = Vec::new();
+        let mut logged_in = false;
+
+        for (name, value, domain) in &self.cookies {
+            let domain = domain.trim_start_matches('.');
+            if !host.eq_ignore_ascii_case(domain)
+                && !host
+                    .to_lowercase()
+                    .ends_with(&format!(".{}", domain.to_lowercase()))
+            {
+                continue;
+            }
+            if !seen.insert(name.as_str()) {
+                continue;
+            }
+            if name == "steamLoginSecure" {
+                logged_in = true;
+            }
+            parts.push(format!("{name}={value}"));
+        }
+
+        // Without the login cookie the rest is pointless; Steam answers with a
+        // redirect either way.
+        (logged_in && !parts.is_empty()).then(|| parts.join("; "))
+    }
+
+    #[allow(clippy::len_without_is_empty)]
+    pub fn len(&self) -> usize {
+        self.cookies.len()
+    }
+
+    pub fn has_login(&self) -> bool {
+        self.cookies
+            .iter()
+            .any(|(name, value, _)| name == "steamLoginSecure" && !value.is_empty())
+    }
+
+    /// The SteamID64, from whichever scope carries it.
+    pub fn steam_id(&self) -> Option<String> {
+        for (name, value, _) in &self.cookies {
+            if name != "steamLoginSecure" {
+                continue;
+            }
+            let decoded = urlencoding::decode(value).ok()?.into_owned();
+            let id: String = decoded
+                .chars()
+                .take_while(|character| character.is_ascii_digit())
+                .collect();
+            if id.len() >= 16 {
+                return Some(id);
+            }
+        }
+        None
+    }
+
+    pub fn to_json(&self) -> String {
+        let list: Vec<serde_json::Value> = self
+            .cookies
+            .iter()
+            .map(|(name, value, domain)| serde_json::json!([name, value, domain]))
+            .collect();
+        serde_json::to_string(&list).unwrap_or_else(|_| "[]".to_string())
+    }
+
+    pub fn from_json(body: &str) -> Self {
+        let Ok(list) = serde_json::from_str::<Vec<(String, String, String)>>(body) else {
+            return Self::default();
+        };
+        Self { cookies: list }
+    }
+}
+
+/// Kept for callers that only have a header string; the jar is what is stored.
 pub fn steam_id_from_session(header: &str) -> Option<String> {
     let value = header
         .split(';')
@@ -46,42 +143,16 @@ pub fn steam_id_from_session(header: &str) -> Option<String> {
     (id.len() >= 16).then_some(id)
 }
 
-pub fn session_header(cookies: &[(String, String, String)]) -> Option<String> {
-    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-    let mut wanted = Vec::new();
-    let mut logged_in = false;
-
-    for (name, value, domain) in cookies {
-        if value.is_empty() {
-            continue;
-        }
-        if !(domain.contains("steampowered.com") || domain.contains("steamcommunity.com")) {
-            continue;
-        }
-        // Both scopes carry a steamLoginSecure; sending it twice lets the server
-        // pick the stale one.
-        if !seen.insert(name.as_str()) {
-            continue;
-        }
-        if name == "steamLoginSecure" {
-            logged_in = true;
-        }
-        wanted.push(format!("{name}={value}"));
-    }
-
-    if logged_in && !wanted.is_empty() {
-        Some(wanted.join("; "))
-    } else {
-        None
-    }
+pub fn save_session(jar: &Jar) -> Result<()> {
+    crate::metadata::set_key(SESSION_KEY, &jar.to_json())
 }
 
-pub fn save_session(header: &str) -> Result<()> {
-    crate::metadata::set_key(SESSION_KEY, header)
-}
-
-pub fn load_session() -> Result<Option<String>> {
-    crate::metadata::get_key(SESSION_KEY)
+pub fn load_session() -> Result<Option<Jar>> {
+    // An unreadable or empty jar counts as "not signed in": the app then falls
+    // through to a key or the local scan instead of failing at the first step.
+    Ok(crate::metadata::get_key(SESSION_KEY)?
+        .map(|body| Jar::from_json(&body))
+        .filter(Jar::has_login))
 }
 
 pub fn clear_session() -> Result<()> {
@@ -96,9 +167,21 @@ pub fn clear_session() -> Result<()> {
 /// plain thread. `reqwest::blocking` owns a runtime, and dropping it inside an
 /// async context aborts the process, so the client must never escape to the
 /// caller's thread.
-fn get_text(url: &str, cookie: &str) -> Result<String> {
+fn get_text(url: &str, jar: &Jar) -> Result<String> {
+    let host = url
+        .split("//")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or_default()
+        .to_string();
+
+    let Some(cookie) = jar.header_for(&host) else {
+        return Err(Error::Validation(
+            "Steam did not accept the session. Sign in again.".into(),
+        ));
+    };
+
     let url = url.to_string();
-    let cookie = cookie.to_string();
 
     std::thread::spawn(move || {
         let client = crate::metadata::http::blocking_client_with(false)?;
@@ -409,13 +492,13 @@ fn assign(
 /// Tries the richer XML export first, then the store's own owned-apps list.
 pub fn owned_games(
     http: &dyn Http,
-    cookie: &str,
+    jar: &Jar,
     steam_id: Option<&str>,
     app_list_cache: &Path,
 ) -> Result<(Vec<StoreGame>, Option<String>)> {
     if let Some(steam_id) = steam_id {
         let url = format!("https://steamcommunity.com/profiles/{steam_id}/games?tab=all&xml=1");
-        if let Ok(body) = get_text(&url, cookie) {
+        if let Ok(body) = get_text(&url, jar) {
             let parsed = games_from_xml(&body);
             if !parsed.games.is_empty() {
                 return Ok((parsed.games, parsed.persona));
@@ -423,10 +506,7 @@ pub fn owned_games(
         }
     }
 
-    let body = get_text(
-        "https://store.steampowered.com/dynamicstore/userdata/",
-        cookie,
-    )?;
+    let body = get_text("https://store.steampowered.com/dynamicstore/userdata/", jar)?;
 
     let ids = owned_app_ids(&body);
     if ids.is_empty() {
@@ -444,21 +524,18 @@ pub fn owned_games(
 }
 
 /// Fetches one small page with the session; `Ok` means Steam accepted it.
-pub fn verify_session(cookie: &str) -> Result<()> {
+pub fn verify_session(jar: &Jar) -> Result<()> {
     let mut last = None;
 
-    if let Some(id) = steam_id_from_session(cookie) {
+    if let Some(id) = jar.steam_id() {
         let url = format!("https://steamcommunity.com/profiles/{id}/games?tab=all&xml=1");
-        match get_text(&url, cookie) {
+        match get_text(&url, jar) {
             Ok(_) => return Ok(()),
             Err(error) => last = Some(error),
         }
     }
 
-    match get_text(
-        "https://store.steampowered.com/dynamicstore/userdata/",
-        cookie,
-    ) {
+    match get_text("https://store.steampowered.com/dynamicstore/userdata/", jar) {
         Ok(_) => Ok(()),
         Err(error) => Err(last.unwrap_or(error)),
     }
@@ -551,34 +628,59 @@ mod tests {
     }
 
     #[test]
-    fn only_a_signed_in_cookie_jar_counts() {
-        let anonymous = vec![(
-            "steamCountry".to_string(),
-            "US%7Cabc".to_string(),
-            ".steampowered.com".to_string(),
-        )];
-        assert!(session_header(&anonymous).is_none());
-
-        let signed_in = vec![
+    fn the_header_is_built_for_the_host_not_for_everything() {
+        let jar = Jar::from_cookies(vec![
             (
                 "steamLoginSecure".to_string(),
-                "76561198000000000%7Ctoken".to_string(),
-                ".steampowered.com".to_string(),
+                "76561198000000000%7C%7Cstore".to_string(),
+                "store.steampowered.com".to_string(),
+            ),
+            (
+                "steamLoginSecure".to_string(),
+                "76561198000000000%7C%7Ccommunity".to_string(),
+                "steamcommunity.com".to_string(),
             ),
             (
                 "sessionid".to_string(),
                 "abc".to_string(),
-                "store.steampowered.com".to_string(),
+                "steamcommunity.com".to_string(),
             ),
-            (
-                "unrelated".to_string(),
-                "x".to_string(),
-                ".example.com".to_string(),
-            ),
-        ];
-        let header = session_header(&signed_in).unwrap();
-        assert!(header.contains("steamLoginSecure="));
-        assert!(header.contains("sessionid=abc"));
-        assert!(!header.contains("unrelated"));
+        ]);
+
+        let store = jar.header_for("store.steampowered.com").unwrap();
+        assert!(store.contains("%7C%7Cstore"));
+        assert!(!store.contains("community"));
+        assert!(!store.contains("sessionid"));
+
+        let community = jar.header_for("steamcommunity.com").unwrap();
+        assert!(community.contains("%7C%7Ccommunity"));
+        assert!(community.contains("sessionid=abc"));
+
+        // No login cookie for this host.
+        assert_eq!(jar.header_for("example.com"), None);
+        assert_eq!(jar.steam_id().as_deref(), Some("76561198000000000"));
+    }
+
+    #[test]
+    fn a_jar_without_a_login_cookie_yields_nothing() {
+        let jar = Jar::from_cookies(vec![(
+            "steamCountry".to_string(),
+            "US".to_string(),
+            ".steampowered.com".to_string(),
+        )]);
+        assert!(!jar.has_login());
+        assert_eq!(jar.header_for("store.steampowered.com"), None);
+    }
+
+    #[test]
+    fn a_jar_round_trips_through_json() {
+        let jar = Jar::from_cookies(vec![(
+            "steamLoginSecure".to_string(),
+            "76561198000000000%7C%7Ctoken".to_string(),
+            ".steampowered.com".to_string(),
+        )]);
+
+        let restored = Jar::from_json(&jar.to_json());
+        assert!(restored.header_for("store.steampowered.com").is_some());
     }
 }

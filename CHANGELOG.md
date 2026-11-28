@@ -8,6 +8,20 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.11] - 2026-11-29
+
+### Fixed
+
+- **Steam kept refusing a session that was clearly signed in.** Steam issues two different
+  `steamLoginSecure` cookies — one for `steampowered.com`, one for `steamcommunity.com` — and the app
+  was building a single cookie header and sending it to both hosts, so whichever token did not belong
+  to the host was rejected. The jar is now stored as `(name, value, domain)` and the header is built
+  per host: the store gets the store's token, the community gets its own.
+- An unreadable or empty stored session now counts as "not signed in", so the import falls through
+  to the key or the local scan instead of failing at the first step.
+
+## [1.7.10] - 2026-11-29
+
 ## [1.7.10] - 2026-11-29
 
 ### Fixed

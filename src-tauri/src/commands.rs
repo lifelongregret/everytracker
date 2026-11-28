@@ -878,13 +878,15 @@ pub async fn steam_web_sign_in(
                 }));
             }
 
-            if let Some(header) = steam_session::session_header(&jar) {
+            let jar = steam_session::Jar::from_cookies(jar);
+
+            if jar.has_login() {
                 seen_cookie = true;
 
                 // Presence is not proof: a stale cookie looks exactly like a
                 // fresh one. Steam has to answer a library request with it.
-                match steam_session::verify_session(&header) {
-                    Ok(()) => return Some(Ok(header)),
+                match steam_session::verify_session(&jar) {
+                    Ok(()) => return Some(Ok(jar)),
                     Err(error) => {
                         tracing::warn!(
                             cookies = jar.len(),
@@ -927,8 +929,8 @@ pub async fn steam_web_sign_in(
 
     let _ = window.close();
 
-    let cookie = match captured {
-        Some(Ok(cookie)) => cookie,
+    let jar = match captured {
+        Some(Ok(jar)) => jar,
         Some(Err(error)) => {
             return Err(Error::Validation(format!(
                 "Steam signed you in, but the app's own request was refused: {error}"
@@ -941,9 +943,9 @@ pub async fn steam_web_sign_in(
         }
     };
 
-    steam_session::save_session(&cookie)?;
+    steam_session::save_session(&jar)?;
 
-    if let Some(id) = steam_session::steam_id_from_session(&cookie) {
+    if let Some(id) = jar.steam_id() {
         state.with_connection(|connection| library_import::remember_steam_id(connection, &id))?;
     }
 
