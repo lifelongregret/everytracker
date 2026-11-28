@@ -9,6 +9,7 @@ const apiMock = vi.hoisted(() => ({
   createEntry: vi.fn(),
   metadataApply: vi.fn(),
   metadataProviders: vi.fn(),
+  fetchGameCover: vi.fn(),
 }));
 
 vi.mock("../../lib/ipc", () => ({ api: apiMock }));
@@ -46,6 +47,7 @@ describe("QuickAdd", () => {
     apiMock.suggestEntries.mockResolvedValue([HIT]);
     apiMock.createEntry.mockResolvedValue({ id: 7, title: "Hades" });
     apiMock.metadataApply.mockResolvedValue({ id: 7, title: "Hades" });
+    apiMock.fetchGameCover.mockResolvedValue(true);
   });
 
   it("puts the type before the title and offers no release year field", async () => {
@@ -135,6 +137,8 @@ describe("QuickAdd", () => {
       expect.objectContaining({ title: "My private notes" }),
     );
     expect(apiMock.metadataApply).not.toHaveBeenCalled();
+    // The hand-typed game still asks for portrait art.
+    expect(apiMock.fetchGameCover).toHaveBeenCalledWith(7);
   });
 
   it("refuses to create an entry without a title", async () => {

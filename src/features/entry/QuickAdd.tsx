@@ -205,6 +205,14 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
           onError(describeError(cause));
         }
       } else {
+        // A hand-typed game still gets portrait art, if a key is configured.
+        if (mediaType === "game") {
+          try {
+            await api.fetchGameCover(created.id);
+          } catch {
+            // Covers are a nicety; a failure must not fail the add.
+          }
+        }
         onNotice(`${created.title} added`);
       }
 

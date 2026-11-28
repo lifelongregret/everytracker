@@ -134,6 +134,10 @@ pub fn run() {
             commands::steam_settings,
             commands::steam_sign_in,
             commands::steam_local_import,
+            commands::fetch_game_cover,
+            commands::set_steamgriddb_key,
+            commands::clear_steamgriddb_key,
+            commands::steamgriddb_status,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

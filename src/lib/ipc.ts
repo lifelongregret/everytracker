@@ -98,6 +98,13 @@ export const api = {
   /** Games installed on this machine: no key, no network. */
   steamLocalImport: () => invoke<LibraryImportReport>("steam_local_import"),
 
+  /** Fetches portrait cover art for one game from SteamGridDB. */
+  fetchGameCover: (entryId: number) => invoke<boolean>("fetch_game_cover", { entryId }),
+
+  setSteamgriddbKey: (key: string) => invoke<void>("set_steamgriddb_key", { key }),
+  clearSteamgriddbKey: () => invoke<void>("clear_steamgriddb_key"),
+  steamgriddbStatus: () => invoke<boolean>("steamgriddb_status"),
+
   steamLibraryImport: (key: string | null, steamId: string, fetchCovers: boolean) =>
     invoke<LibraryImportReport>("steam_library_import", { key, steamId, fetchCovers }),
 

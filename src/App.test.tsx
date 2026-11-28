@@ -57,6 +57,10 @@ const { apiMock } = vi.hoisted(() => {
       steamSettings: command(),
       steamSignIn: command(),
       steamLocalImport: command(),
+      fetchGameCover: command(),
+      setSteamgriddbKey: command(),
+      clearSteamgriddbKey: command(),
+      steamgriddbStatus: command(),
       steamLibraryImport: command(),
       gogLibraryImport: command(),
       emptyTrash: command(),
@@ -89,6 +93,7 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
     await renderApp();
@@ -108,6 +113,7 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
     await renderApp();
@@ -144,6 +150,7 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
     await renderApp();
@@ -181,6 +188,7 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.steamSignIn.mockResolvedValue({ hasKey: false, steamId: "76561198000000000" });
 
     await renderApp();
@@ -202,6 +210,7 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.steamLocalImport.mockResolvedValue({
       source: "Steam (installed)",
       added: 37,
@@ -230,6 +239,7 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
     apiMock.importLibrary.mockResolvedValue({
       source: "library.backlog",

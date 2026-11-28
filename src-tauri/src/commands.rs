@@ -349,6 +349,42 @@ pub fn metadata_search(
     provider.search(http()?, query.trim(), media_type, key.as_deref())
 }
 
+/// Fetches cover art for a game from SteamGridDB.
+///
+/// Called after a game is added, so a manual entry gets proper portrait art the
+/// same way an imported one does. A missing key or a miss is not an error.
+#[tauri::command]
+pub fn fetch_game_cover(state: State<'_, AppState>, entry_id: i64) -> Result<bool> {
+    state.with_connection(|connection| {
+        let entry = crate::db::entries::get(connection, entry_id)?;
+        if entry.media_type != crate::db::models::MediaType::Game {
+            return Ok(false);
+        }
+        crate::metadata::steamgriddb::store_cover(
+            connection,
+            &state.paths,
+            http()?,
+            entry_id,
+            &entry.title,
+        )
+    })
+}
+
+#[tauri::command]
+pub fn set_steamgriddb_key(key: String) -> Result<()> {
+    metadata::set_key(metadata::steamgriddb::KEY_NAME, &key)
+}
+
+#[tauri::command]
+pub fn clear_steamgriddb_key() -> Result<()> {
+    metadata::clear_key(metadata::steamgriddb::KEY_NAME)
+}
+
+#[tauri::command]
+pub fn steamgriddb_status() -> Result<bool> {
+    metadata::steamgriddb::has_key()
+}
+
 /// Type-ahead for the add box: every provider that can answer, in one list.
 #[tauri::command]
 pub fn suggest_entries(

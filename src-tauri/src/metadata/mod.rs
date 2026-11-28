@@ -9,6 +9,7 @@ pub mod anilist;
 pub mod http;
 pub mod openlibrary;
 pub mod steam;
+pub mod steamgriddb;
 pub mod tmdb;
 
 use std::sync::{Mutex, OnceLock};

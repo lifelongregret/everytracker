@@ -299,12 +299,28 @@ fn write_games(
             }
         }
 
-        if fetch_covers
-            && let (Some(client), Some(url)) = (http, game.cover_url.as_deref())
-            && let Ok(bytes) = client.get_bytes(url)
-            && covers::store_bytes(conn, paths, entry.id, &bytes).is_ok()
-        {
-            report.covers += 1;
+        if fetch_covers && let Some(client) = http {
+            // SteamGridDB first: portrait art, which is what a 2:3 card wants.
+            let grid = crate::metadata::steamgriddb::store_cover(
+                conn,
+                paths,
+                client,
+                entry.id,
+                &game.title,
+            )
+            .unwrap_or(false);
+
+            let stored = grid
+                || game
+                    .cover_url
+                    .as_deref()
+                    .and_then(|url| client.get_bytes(url).ok())
+                    .map(|bytes| covers::store_bytes(conn, paths, entry.id, &bytes).is_ok())
+                    .unwrap_or(false);
+
+            if stored {
+                report.covers += 1;
+            }
         }
 
         report.added += 1;

@@ -8,6 +8,24 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-28
+
+### Fixed
+
+- **Steam sign-in failed verification.** The `check_authentication` request carried
+  `openid.mode` twice — once as the answer being asked about, once as the request mode — and Steam
+  read the wrong one. It is now sent exactly once, so a real sign-in validates.
+- A cancelled sign-in is reported as cancelled instead of "Steam did not confirm", and a timeout
+  says that some proxies block loopback addresses.
+
+### Added
+
+- **SteamGridDB cover art.** Games added by hand or imported from Steam now get portrait cover art
+  automatically when a SteamGridDB key is configured in Settings → Store libraries. Steam's own
+  header images are 460×215, which looks wrong on a 2:3 card, so they are only the fallback.
+
+## [1.3.0] - 2026-11-28
+
 ## [1.3.0] - 2026-11-28
 
 ### Changed

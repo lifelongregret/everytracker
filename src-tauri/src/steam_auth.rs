@@ -51,6 +51,7 @@ pub async fn sign_in(open_browser: impl FnOnce(String) -> Result<()>) -> Result<
         urlencoding::encode(IDENTITY)
     );
 
+    tracing::info!(port, "steam sign-in: waiting for the browser callback");
     open_browser(url)?;
 
     // Accepting on another thread keeps the async runtime free, and the timeout
@@ -71,7 +72,9 @@ fn wait_for_callback(listener: TcpListener) -> Result<HashMap<String, String>> {
     loop {
         if std::time::Instant::now() > deadline {
             return Err(Error::Validation(
-                "Steam sign-in timed out. Try again, and finish the page that opens.".into(),
+                "Steam sign-in timed out. Finish the sign-in page that opened; if nothing opened, \
+                 check that your browser can reach 127.0.0.1 (some proxies block loopback)."
+                    .into(),
             ));
         }
 
@@ -152,11 +155,13 @@ fn verify_assertion(params: &HashMap<String, String>) -> Result<SteamIdentity> {
         .build()
         .map_err(|error| Error::Internal(format!("could not start the HTTP client: {error}")))?;
 
+    // `openid.mode` must appear exactly once: the id_res value is what is being
+    // asked about, and the mode of the request itself is check_authentication.
     let mut form: Vec<(&str, &str)> = params
         .iter()
+        .filter(|(key, _)| key.starts_with("openid.") && key.as_str() != "openid.mode")
         .map(|(key, value)| (key.as_str(), value.as_str()))
         .collect();
-    form.retain(|(key, _)| key.starts_with("openid."));
     form.push(("openid.mode", "check_authentication"));
 
     // Encoding the form by hand keeps the request body byte-for-byte what Steam
@@ -185,9 +190,19 @@ fn verify_assertion(params: &HashMap<String, String>) -> Result<SteamIdentity> {
         .map_err(|error| Error::Internal(format!("could not read Steam's answer: {error}")))?;
 
     if !body.contains("is_valid:true") {
-        return Err(Error::Validation(
-            "Steam rejected the sign-in. Please try again.".into(),
-        ));
+        // Steam answers `is_valid:false` plus an `ns:` line; that line is the
+        // only useful diagnostic, so it goes into the message.
+        let detail = body
+            .lines()
+            .find(|line| line.starts_with("ns:"))
+            .map(|line| line.trim_start_matches("ns:").trim().to_string())
+            .unwrap_or_else(|| body.chars().take(160).collect());
+
+        tracing::warn!(detail = %detail, "steam openid verification failed");
+
+        return Err(Error::Validation(format!(
+            "Steam rejected the sign-in ({detail}). Please try again."
+        )));
     }
 
     Ok(SteamIdentity {

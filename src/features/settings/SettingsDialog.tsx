@@ -858,6 +858,8 @@ function StoreLibrariesSection({
   const [fetchCovers, setFetchCovers] = useState(false);
   const [busy, setBusy] = useState<"steam" | "local" | "signin" | "gog" | null>(null);
   const [report, setReport] = useState<LibraryImportReport | null>(null);
+  const [gridKey, setGridKey] = useState("");
+  const [hasGridKey, setHasGridKey] = useState(false);
 
   useEffect(() => {
     void api
@@ -867,6 +869,8 @@ function StoreLibrariesSection({
         setSteamId(current.steamId ?? "");
       })
       .catch(() => setSteam(null));
+
+    void api.steamgriddbStatus().then(setHasGridKey).catch(() => setHasGridKey(false));
   }, []);
 
   async function signIn() {
@@ -1012,6 +1016,67 @@ function StoreLibrariesSection({
         <Button className="mt-2" onClick={() => void importGog()} disabled={busy !== null}>
           {busy === "gog" ? "Importing…" : "Import GOG library"}
         </Button>
+      </div>
+
+      <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-ink-100">Cover art</span>
+          <span className="ml-auto text-xs text-ink-500">
+            {hasGridKey ? "SteamGridDB key stored" : "SteamGridDB key needed"}
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
+            SteamGridDB API key
+            <input
+              aria-label="SteamGridDB API key"
+              type="password"
+              value={gridKey}
+              onChange={(event) => setGridKey(event.target.value)}
+              placeholder={hasGridKey ? "Replace the stored key…" : "Paste a key…"}
+              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
+            />
+          </label>
+          <Button
+            onClick={() =>
+              void (async () => {
+                try {
+                  await api.setSteamgriddbKey(gridKey.trim());
+                  setGridKey("");
+                  setHasGridKey(true);
+                  onNotice("SteamGridDB key saved");
+                } catch (cause) {
+                  onError(describeError(cause));
+                }
+              })()
+            }
+            disabled={gridKey.trim() === ""}
+          >
+            Save key
+          </Button>
+          {hasGridKey && (
+            <Button
+              variant="danger"
+              onClick={() =>
+                void (async () => {
+                  try {
+                    await api.clearSteamgriddbKey();
+                    setHasGridKey(false);
+                    onNotice("SteamGridDB key removed");
+                  } catch (cause) {
+                    onError(describeError(cause));
+                  }
+                })()
+              }
+            >
+              Remove
+            </Button>
+          )}
+        </div>
+        <p className="mt-1 text-[11px] text-ink-500">
+          Portrait art is fetched automatically for games you add or import. A key is free at
+          steamgriddb.com/profile/preferences/api.
+        </p>
       </div>
 
       <label className="mt-2 flex items-center gap-2 text-xs text-ink-300">
