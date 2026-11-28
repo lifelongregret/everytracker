@@ -179,8 +179,13 @@ export default function App() {
       </section>
 
       <section className="rounded-xl border border-surface-700 bg-surface-900 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-ink-300">
-          Entries ({entries.length})
+        <h2 className="flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wider text-ink-300">
+          Entries ({entries.filter((entry) => !entry.deletedAt).length})
+          {entries.some((entry) => entry.deletedAt) && (
+            <span className="text-xs font-normal normal-case tracking-normal text-ink-500">
+              {entries.filter((entry) => entry.deletedAt).length} in trash
+            </span>
+          )}
         </h2>
         {entries.length === 0 ? (
           <p className="mt-4 text-sm text-ink-500">Nothing here yet. Add your first entry above.</p>
