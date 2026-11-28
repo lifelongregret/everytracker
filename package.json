@@ -36,7 +36,7 @@
     "@tauri-apps/cli": "^2.12.6",
     "eslint": "^9",
     "eslint-plugin-react-hooks": "^7",
-    "globals": "^15",
+    "globals": "^17",
     "jsdom": "^27",
     "prettier": "^3",
     "tailwindcss": "^4.3.5",
