@@ -8,6 +8,18 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.6] - 2026-11-29
+
+### Fixed
+
+- **`GetAppList` answers 404 now**, so the fallback that turned owned app ids into names failed
+  outright. Steam also accepts only one app id per `appdetails` request. Names are therefore fetched
+  from the store a few at a time (four workers, a short pause between calls) and cached in a small
+  JSON file next to the database, so a second import needs no network for games it has seen.
+  Verified against the live store: `570 → Dota 2`, `1145360 → Hades`.
+
+## [1.7.5] - 2026-11-29
+
 ## [1.7.5] - 2026-11-29
 
 ### Fixed

@@ -156,3 +156,20 @@ fn the_local_steam_scan_finds_games_and_play_time() {
         assert!(games.iter().all(|game| !game.title.trim().is_empty()));
     }
 }
+
+#[test]
+#[ignore = "hits the network; run manually"]
+fn steam_names_come_from_the_store() {
+    // GetAppList is gone (404), so names are fetched per id and cached.
+    let dir = std::env::temp_dir().join("everytracker-names-live.json");
+    let _ = std::fs::remove_file(&dir);
+
+    let names =
+        everytracker_lib::steam_session::names_for_ids(&[570, 1145360, 228980], &dir).unwrap();
+    println!("names: {names:?}");
+
+    assert_eq!(names.get(&570).map(String::as_str), Some("Dota 2"));
+    assert_eq!(names.get(&1145360).map(String::as_str), Some("Hades"));
+
+    let _ = std::fs::remove_file(&dir);
+}

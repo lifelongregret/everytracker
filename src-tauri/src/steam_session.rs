@@ -153,71 +153,119 @@ pub fn owned_app_ids(body: &str) -> Vec<i64> {
         .collect()
 }
 
-/// `GetAppList` is one large, keyless map of app id to name.
-pub fn parse_app_list(body: &str) -> HashMap<i64, String> {
-    let mut names = HashMap::new();
+/// Names for owned app ids.
+///
+/// Steam's bulk `GetAppList` endpoint answers 404 to anonymous callers now, and
+/// `appdetails` takes exactly one id per request, so names are fetched a few at
+/// a time and cached next to the database. A second import needs no network for
+/// games it has already seen.
+pub fn names_for_ids(ids: &[i64], cache: &Path) -> Result<HashMap<i64, String>> {
+    let mut names = read_name_cache(cache);
 
-    let Ok(payload) = serde_json::from_str::<Value>(body) else {
-        return names;
-    };
+    let missing: Vec<i64> = ids
+        .iter()
+        .copied()
+        .filter(|id| !names.contains_key(id))
+        .collect();
 
-    let Some(apps) = payload.pointer("/applist/apps").and_then(Value::as_array) else {
-        return names;
-    };
-
-    for app in apps {
-        let (Some(id), Some(name)) = (
-            app.get("appid").and_then(Value::as_i64),
-            app.get("name").and_then(Value::as_str),
-        ) else {
-            continue;
-        };
-        if !name.trim().is_empty() {
-            names.insert(id, name.to_string());
-        }
+    if missing.is_empty() {
+        return Ok(names);
     }
 
-    names
-}
+    const WORKERS: usize = 4;
+    let queue = std::sync::Arc::new(std::sync::Mutex::new(missing));
+    let results = std::sync::Arc::new(std::sync::Mutex::new(HashMap::<i64, String>::new()));
 
-fn app_list(http: &dyn Http, cache: &Path) -> Result<HashMap<i64, String>> {
-    const WEEK: u64 = 7 * 24 * 60 * 60;
+    let mut handles = Vec::with_capacity(WORKERS);
+    for _ in 0..WORKERS {
+        let queue = std::sync::Arc::clone(&queue);
+        let results = std::sync::Arc::clone(&results);
 
-    if let Ok(meta) = std::fs::metadata(cache)
-        && let Ok(modified) = meta.modified()
-        && modified
-            .elapsed()
-            .map(|age| age.as_secs() < WEEK)
-            .unwrap_or(false)
-        && let Ok(body) = std::fs::read_to_string(cache)
-    {
-        let names = parse_app_list(&body);
-        if !names.is_empty() {
-            return Ok(names);
-        }
+        handles.push(std::thread::spawn(move || {
+            let Ok(client) = crate::metadata::http::blocking_client() else {
+                return;
+            };
+
+            while let Some(id) = queue.lock().ok().and_then(|mut q| q.pop()) {
+                // Politeness: a handful of requests per second total.
+                std::thread::sleep(Duration::from_millis(120));
+
+                let url =
+                    format!("https://store.steampowered.com/api/appdetails?appids={id}&l=english");
+                let Ok(response) = client.get(&url).send() else {
+                    continue;
+                };
+                let Ok(body) = response.text() else {
+                    continue;
+                };
+
+                let Ok(payload) = serde_json::from_str::<Value>(&body) else {
+                    continue;
+                };
+                let Some(name) = payload
+                    .get(id.to_string())
+                    .and_then(|app| app.get("data"))
+                    .and_then(|data| data.get("name"))
+                    .and_then(Value::as_str)
+                else {
+                    continue;
+                };
+
+                if let Ok(mut results) = results.lock()
+                    && !name.trim().is_empty()
+                {
+                    results.insert(id, name.to_string());
+                }
+            }
+        }));
     }
 
-    let body = http.get_bytes("https://api.steampowered.com/ISteamApps/GetAppList/v2/")?;
-    let text = String::from_utf8_lossy(&body).to_string();
-    let names = parse_app_list(&text);
-
-    if !names.is_empty() {
-        // A failed cache write is not worth failing the import over.
-        let _ = std::fs::write(cache, &text);
+    for handle in handles {
+        let _ = handle.join();
     }
+
+    if let Ok(fetched) = results.lock() {
+        names.extend(fetched.iter().map(|(id, name)| (*id, name.clone())));
+    }
+
+    write_name_cache(cache, &names);
 
     Ok(names)
 }
 
-/// Resolves owned app ids into importable games.
-pub fn games_from_ids(http: &dyn Http, cache: &Path, ids: &[i64]) -> Result<Vec<StoreGame>> {
-    let names = app_list(http, cache)?;
+fn read_name_cache(path: &Path) -> HashMap<i64, String> {
+    let Ok(body) = std::fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    let Ok(payload) = serde_json::from_str::<Value>(&body) else {
+        return HashMap::new();
+    };
+    let Some(map) = payload.as_object() else {
+        return HashMap::new();
+    };
 
-    let games = ids
-        .iter()
+    map.iter()
+        .filter_map(|(key, value)| {
+            let id = key.parse().ok()?;
+            let name = value.as_str()?;
+            Some((id, name.to_string()))
+        })
+        .collect()
+}
+
+fn write_name_cache(path: &Path, names: &HashMap<i64, String>) {
+    // A cache write is a convenience, never a reason to fail an import.
+    if let Ok(body) = serde_json::to_string(names) {
+        let _ = std::fs::write(path, body);
+    }
+}
+
+/// Resolves owned app ids into importable games.
+pub fn games_from_ids(names: &HashMap<i64, String>, ids: &[i64]) -> Vec<StoreGame> {
+    ids.iter()
         .filter_map(|id| {
-            // Steam's app list includes tools, soundtracks and test apps; a name
-            // is the only signal we have, so drop the obvious non-games.
+            // Steam's ids include tools, soundtracks and test apps; a name is the
+            // only signal we have, so drop the obvious non-games.
             let title = names.get(id)?;
             if title.trim().is_empty() || crate::steam_auth::is_tool(title) {
                 return None;
@@ -230,9 +278,7 @@ pub fn games_from_ids(http: &dyn Http, cache: &Path, ids: &[i64]) -> Result<Vec<
                 cover_url: None,
             })
         })
-        .collect();
-
-    Ok(games)
+        .collect()
 }
 
 /// What the XML export tells us beyond the games themselves.
@@ -375,7 +421,12 @@ pub fn owned_games(
         ));
     }
 
-    Ok((games_from_ids(http, app_list_cache, &ids)?, None))
+    // Names come from the store per id; `http` is kept for signature symmetry
+    // with the XML path, which uses it above.
+    let _ = http;
+    let names = names_for_ids(&ids, app_list_cache)?;
+
+    Ok((games_from_ids(&names, &ids), None))
 }
 
 /// Fetches one small page with the session; `Ok` means Steam accepted it.
@@ -451,36 +502,20 @@ mod tests {
     }
 
     #[test]
-    fn turns_app_ids_into_games_with_the_public_app_list() {
-        let dir = std::env::temp_dir().join(format!("everytracker-applist-{}", std::process::id()));
+    fn turns_app_ids_into_games_from_a_name_cache() {
+        let dir = std::env::temp_dir().join(format!("everytracker-names-{}", std::process::id()));
         let _ = std::fs::remove_file(&dir);
 
-        struct Fixture(&'static str);
-        impl Http for Fixture {
-            fn get_json(&self, _url: &str) -> Result<Value> {
-                Err(Error::Internal("unused".into()))
-            }
-            fn get_json_with_headers(&self, _u: &str, _: &[(&str, &str)]) -> Result<Value> {
-                Err(Error::Internal("unused".into()))
-            }
-            fn post_json(&self, _u: &str, _: &Value) -> Result<Value> {
-                Err(Error::Internal("unused".into()))
-            }
-            fn get_bytes(&self, _url: &str) -> Result<Vec<u8>> {
-                Ok(self.0.as_bytes().to_vec())
-            }
-        }
+        std::fs::write(
+            &dir,
+            r#"{"570":"Dota 2","1145360":"Hades","228980":"Steamworks Common Redistributables"}"#,
+        )
+        .unwrap();
 
-        let body = r#"{"applist":{"apps":[
-            {"appid":570,"name":"Dota 2"},
-            {"appid":1145360,"name":"Hades"},
-            {"appid":228980,"name":"Steamworks Common Redistributables"},
-            {"appid":999,"name":""}
-        ]}}"#;
+        let names = read_name_cache(&dir);
+        let games = games_from_ids(&names, &[570, 1145360, 228980, 999]);
 
-        let games =
-            games_from_ids(&Fixture(body), &dir, &[570, 1145360, 228980, 999, 12345]).unwrap();
-
+        // The redistributable is dropped and an unknown id is skipped.
         assert_eq!(games.len(), 2);
         assert_eq!(games[0].title, "Dota 2");
         assert_eq!(games[1].title, "Hades");
