@@ -36,6 +36,13 @@ const { apiMock } = vi.hoisted(() => {
       importLibrary: command(),
       createBackup: command(),
       listBackups: command(),
+      listCustomFields: command(),
+      createCustomField: command(),
+      updateCustomField: command(),
+      deleteCustomField: command(),
+      reorderCustomFields: command(),
+      entryFieldValues: command(),
+      setEntryFieldValues: command(),
       emptyTrash: command(),
       entrySeasons: command(),
       addSeason: command(),
@@ -125,6 +132,7 @@ describe("app shell", () => {
     apiMock.listBackups.mockResolvedValue([
       { fileName: "everytracker-20261128-120000.db", path: "/tmp/a.db", size: 4096 },
     ]);
+    apiMock.listCustomFields.mockResolvedValue([]);
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
@@ -141,6 +149,7 @@ describe("app shell", () => {
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
     apiMock.listBackups.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.importLibrary.mockResolvedValue({
       source: "library.backlog",
       added: 4,

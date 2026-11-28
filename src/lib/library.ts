@@ -58,6 +58,7 @@ export const SORT_OPTIONS: Option<EntrySort>[] = [
   { value: "rating", label: "Rating" },
   { value: "created", label: "Time added" },
   { value: "finished", label: "Time completed" },
+  { value: "custom", label: "Custom field" },
 ];
 
 export const GRADE_FILTER_OPTIONS: Option<Grade | "none" | "any">[] = [
@@ -135,6 +136,7 @@ export interface LibraryState {
   search: string;
   sort: EntrySort;
   descending: boolean;
+  customField: string | "none";
 }
 
 export const DEFAULT_LIBRARY_STATE: LibraryState = {
@@ -146,6 +148,7 @@ export const DEFAULT_LIBRARY_STATE: LibraryState = {
   search: "",
   sort: "title",
   descending: false,
+  customField: "none",
 };
 
 /** Translates the toolbar state into the backend filter. */
@@ -159,6 +162,7 @@ export function toFilter(state: LibraryState): EntryFilter {
     search: state.search.trim() === "" ? null : state.search.trim(),
     sort: state.sort,
     descending: state.descending,
+    customField: state.sort === "custom" && state.customField !== "none" ? state.customField : null,
   };
 }
 

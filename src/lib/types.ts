@@ -121,7 +121,36 @@ export interface ExternalId {
   externalId: string;
 }
 
-export type EntrySort = "title" | "rating" | "created" | "finished";
+export type FieldKind = "text" | "number" | "date" | "boolean" | "select" | "url";
+
+/** A user-defined field. `appliesTo` is `*` or a media type. */
+export interface CustomField {
+  id: number;
+  key: string;
+  label: string;
+  kind: FieldKind;
+  appliesTo: string;
+  unit: string | null;
+  options: string[];
+  position: number;
+}
+
+/** A value in its canonical string form, which is also what exports carry. */
+export interface FieldValue {
+  key: string;
+  value: string | null;
+}
+
+export interface FieldInput {
+  label: string;
+  key?: string | null;
+  kind: FieldKind;
+  appliesTo?: string | null;
+  unit?: string | null;
+  options?: string[];
+}
+
+export type EntrySort = "title" | "rating" | "created" | "finished" | "custom";
 
 export interface EntryFilter {
   mediaType?: MediaType | null;
@@ -133,6 +162,8 @@ export interface EntryFilter {
   includeDeleted?: boolean | null;
   sort?: EntrySort;
   descending?: boolean | null;
+  /** Field key used when `sort` is `custom`. */
+  customField?: string | null;
 }
 
 export interface NewEntry {

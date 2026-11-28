@@ -2,6 +2,7 @@
 //! testable against an in-memory SQLite database.
 
 pub mod credits;
+pub mod custom_fields;
 pub mod entries;
 pub mod external_ids;
 pub mod migrations;

@@ -55,6 +55,25 @@ pub fn import_path(conn: &Connection, paths: &AppPaths, path: &Path) -> Result<I
         errors: Vec::new(),
     };
 
+    // Recreate any field definitions this library has not seen yet, so the
+    // values below have something to attach to.
+    for field in &manifest.custom_fields {
+        let kind = crate::db::custom_fields::FieldKind::parse(&field.kind)?;
+        if crate::db::custom_fields::find_field(conn, &field.key)?.is_none() {
+            crate::db::custom_fields::create_field(
+                conn,
+                &crate::db::custom_fields::FieldInput {
+                    label: field.label.clone(),
+                    key: Some(field.key.clone()),
+                    kind,
+                    applies_to: field.applies_to.clone(),
+                    unit: field.unit.clone(),
+                    options: field.options.clone(),
+                },
+            )?;
+        }
+    }
+
     for (name, bytes) in covers {
         match store_cover(paths, &name, &bytes) {
             Ok(()) => report.covers += 1,
@@ -206,6 +225,10 @@ fn import_entry(conn: &Connection, paths: &AppPaths, entry: &ManifestEntry) -> R
     }
 
     transaction.commit()?;
+
+    if !entry.custom_values.is_empty() {
+        crate::db::custom_fields::set_values(conn, id, &entry.custom_values)?;
+    }
 
     // A show's status is derived, so re-derive it rather than trusting the file.
     // The rollup touches `updated_at`; put it back, because importing is not an

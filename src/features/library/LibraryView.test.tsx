@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LibraryView } from "./LibraryView";
@@ -8,12 +8,17 @@ const { apiMock } = vi.hoisted(() => ({
   apiMock: {
     listEntries: vi.fn(),
     listTags: vi.fn(),
+    listCustomFields: vi.fn(),
     updateEntry: vi.fn(),
     deleteEntry: vi.fn(),
   },
 }));
 
 vi.mock("../../lib/ipc", () => ({ api: apiMock }));
+
+beforeEach(() => {
+  apiMock.listCustomFields.mockResolvedValue([]);
+});
 
 function renderLibrary() {
   return render(
@@ -168,5 +173,37 @@ describe("LibraryView", () => {
     await userEvent.click(screen.getByLabelText("Select Arrival"));
     expect(screen.queryByLabelText("Set status for selected")).not.toBeInTheDocument();
     expect(screen.getByText(/select entries of one type/i)).toBeInTheDocument();
+  });
+
+  it("sorts by a custom field once one exists", async () => {
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([
+      {
+        id: 1,
+        key: "lent_to",
+        label: "Lent to",
+        kind: "text",
+        appliesTo: "book",
+        unit: null,
+        options: [],
+        position: 0,
+      },
+    ]);
+
+    renderLibrary();
+    await screen.findByText("Your shelf is empty.");
+
+    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "custom");
+    // The field picker only exists while sorting by a custom field.
+    expect(screen.getByLabelText("Sort field")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Sort field"), "lent_to");
+
+    await waitFor(() =>
+      expect(apiMock.listEntries).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sort: "custom", customField: "lent_to" }),
+      ),
+    );
   });
 });

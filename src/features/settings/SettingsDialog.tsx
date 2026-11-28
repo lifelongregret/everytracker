@@ -3,7 +3,15 @@ import { Button, Dialog } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
 import { api } from "../../lib/ipc";
-import type { AppStatus, BackupInfo, Entry, ImportReport } from "../../lib/types";
+import type {
+  AppStatus,
+  BackupInfo,
+  CustomField,
+  Entry,
+  FieldInput,
+  FieldKind,
+  ImportReport,
+} from "../../lib/types";
 
 interface Props {
   status: AppStatus | null;
@@ -23,16 +31,19 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
   const [trash, setTrash] = useState<Entry[]>([]);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [fields, setFields] = useState<CustomField[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [all, saved] = await Promise.all([
+      const [all, saved, custom] = await Promise.all([
         api.listEntries({ includeDeleted: true, sort: "title" }),
         api.listBackups(),
+        api.listCustomFields(),
       ]);
       setTrash(all.filter((entry) => entry.deletedAt !== null));
       setBackups(saved);
+      setFields(custom);
     } catch (cause) {
       onError(describeError(cause));
     }
@@ -221,6 +232,8 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
         )}
       </section>
 
+      <CustomFieldsSection fields={fields} busy={busy} onChanged={load} onError={onError} />
+
       <section className="mt-6">
         <h3 className="text-xs uppercase tracking-wide text-ink-500">Diagnostics</h3>
         <dl className="mt-2 grid grid-cols-[max-content_1fr] items-baseline gap-x-6 gap-y-2 text-sm">
@@ -259,5 +272,267 @@ export function SettingsDialog({ status, onClose, onChanged, onNotice, onError }
         </div>
       </section>
     </Dialog>
+  );
+}
+
+const KIND_LABELS: Record<FieldKind, string> = {
+  text: "Text",
+  number: "Number",
+  date: "Date",
+  boolean: "Yes / no",
+  select: "List",
+  url: "Link",
+};
+
+const APPLIES_LABELS: Record<string, string> = {
+  "*": "Every type",
+  game: "Games",
+  book: "Books",
+  movie: "Movies",
+  show: "Shows",
+};
+
+function emptyInput(): FieldInput {
+  return { label: "", kind: "text", appliesTo: "*", unit: "", options: [] };
+}
+
+/**
+ * Field definitions. Editing keeps the key, because exports and existing values
+ * are addressed by it: renaming a key would quietly orphan a library's data.
+ */
+function CustomFieldsSection({
+  fields,
+  busy,
+  onChanged,
+  onError,
+}: {
+  fields: CustomField[];
+  busy: boolean;
+  onChanged: () => Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const [draft, setDraft] = useState<FieldInput | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [optionText, setOptionText] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function startCreate() {
+    setEditingId(null);
+    setDraft(emptyInput());
+    setOptionText("");
+  }
+
+  function startEdit(field: CustomField) {
+    setEditingId(field.id);
+    setDraft({
+      label: field.label,
+      key: field.key,
+      kind: field.kind,
+      appliesTo: field.appliesTo,
+      unit: field.unit ?? "",
+      options: field.options,
+    });
+    setOptionText(field.options.join(", "));
+  }
+
+  async function submit() {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      const input: FieldInput = {
+        ...draft,
+        key: draft.key ?? null,
+        options:
+          draft.kind === "select"
+            ? optionText.split(",").map((option) => option.trim()).filter(Boolean)
+            : [],
+      };
+      if (editingId === null) await api.createCustomField(input);
+      else await api.updateCustomField(editingId, input);
+      setDraft(null);
+      setEditingId(null);
+      await onChanged();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function move(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= fields.length) return;
+    const order = fields.map((field) => field.id);
+    const [moved] = order.splice(index, 1);
+    if (moved === undefined) return;
+    order.splice(target, 0, moved);
+    try {
+      await api.reorderCustomFields(order);
+      await onChanged();
+    } catch (cause) {
+      onError(describeError(cause));
+    }
+  }
+
+  return (
+    <section className="mt-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xs uppercase tracking-wide text-ink-500">
+          Your fields {fields.length > 0 && <span className="text-ink-300">({fields.length})</span>}
+        </h3>
+        <Button onClick={startCreate} disabled={busy || saving}>
+          Add field
+        </Button>
+      </div>
+
+      {fields.length === 0 ? (
+        <p className="mt-2 text-xs text-ink-500">
+          Define a field once — “Lent to”, “Platform”, “Where I stopped” — and it appears on every
+          entry it applies to, and in exports.
+        </p>
+      ) : (
+        <ul className="mt-2 divide-y divide-surface-800">
+          {fields.map((field, index) => (
+            <li key={field.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate text-ink-200">
+                {field.label}
+                <span className="ml-2 text-xs text-ink-500">
+                  {KIND_LABELS[field.kind]}
+                  {field.appliesTo !== "*" && ` · ${APPLIES_LABELS[field.appliesTo] ?? field.appliesTo}`}
+                  {field.kind === "select" && field.options.length > 0 && ` · ${field.options.join("/")}`}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={`Move ${field.label} up`}
+                onClick={() => void move(index, -1)}
+                className="px-1 text-ink-500 hover:text-ink-100"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${field.label} down`}
+                onClick={() => void move(index, 1)}
+                className="px-1 text-ink-500 hover:text-ink-100"
+              >
+                ↓
+              </button>
+              <Button onClick={() => startEdit(field)}>Edit</Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (!confirm(`Delete “${field.label}” and every value stored for it?`)) return;
+                  void (async () => {
+                    try {
+                      await api.deleteCustomField(field.id);
+                      await onChanged();
+                    } catch (cause) {
+                      onError(describeError(cause));
+                    }
+                  })();
+                }}
+              >
+                Delete
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {draft && (
+        <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/40 p-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-xs text-ink-500">
+              Label
+              <input
+                aria-label="Field label"
+                value={draft.label}
+                onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+                placeholder="Lent to"
+                className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-500">
+              Key
+              <input
+                aria-label="Field key"
+                value={draft.key ?? ""}
+                disabled={editingId !== null}
+                onChange={(event) => setDraft({ ...draft, key: event.target.value })}
+                placeholder="generated from the label"
+                className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 font-mono text-xs text-ink-300 disabled:opacity-60"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-500">
+              Kind
+              <select
+                aria-label="Field kind"
+                value={draft.kind}
+                onChange={(event) => setDraft({ ...draft, kind: event.target.value as FieldKind })}
+                className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+              >
+                {(Object.keys(KIND_LABELS) as FieldKind[]).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {KIND_LABELS[kind]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-ink-500">
+              Applies to
+              <select
+                aria-label="Field scope"
+                value={draft.appliesTo ?? "*"}
+                onChange={(event) => setDraft({ ...draft, appliesTo: event.target.value })}
+                className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+              >
+                {Object.entries(APPLIES_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {draft.kind === "select" ? (
+              <label className="flex flex-col gap-1 text-xs text-ink-500 sm:col-span-2">
+                Options (comma separated)
+                <input
+                  aria-label="Field options"
+                  value={optionText}
+                  onChange={(event) => setOptionText(event.target.value)}
+                  placeholder="Owned, Borrowed, Loaned"
+                  className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+                />
+              </label>
+            ) : (
+              <label className="flex flex-col gap-1 text-xs text-ink-500">
+                Unit (optional)
+                <input
+                  aria-label="Field unit"
+                  value={draft.unit ?? ""}
+                  onChange={(event) => setDraft({ ...draft, unit: event.target.value })}
+                  placeholder="hours, pages…"
+                  className="rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 text-sm text-ink-100"
+                />
+              </label>
+            )}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Button variant="primary" onClick={() => void submit()} disabled={saving}>
+              {editingId === null ? "Add field" : "Save field"}
+            </Button>
+            <Button
+              onClick={() => {
+                setDraft(null);
+                setEditingId(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

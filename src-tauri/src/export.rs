@@ -22,7 +22,7 @@ use crate::paths::AppPaths;
 use crate::timeutil;
 
 pub const FORMAT: &str = "everytracker";
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 pub const MANIFEST_NAME: &str = "manifest.json";
 pub const COVERS_PREFIX: &str = "covers";
 
@@ -33,7 +33,26 @@ pub struct Manifest {
     pub schema_version: i64,
     pub app_version: String,
     pub exported_at: String,
+    #[serde(default)]
     pub entries: Vec<ManifestEntry>,
+    /// Definitions travel with the data so values still mean something on the
+    /// other side, even in a library that has never seen this field.
+    #[serde(default)]
+    pub custom_fields: Vec<ManifestField>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestField {
+    pub key: String,
+    pub label: String,
+    pub kind: String,
+    #[serde(default)]
+    pub applies_to: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub options: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,6 +103,8 @@ pub struct ManifestEntry {
     pub external_ids: Vec<ManifestExternalId>,
     #[serde(default)]
     pub seasons: Vec<ManifestSeason>,
+    #[serde(default)]
+    pub custom_values: Vec<crate::db::custom_fields::FieldValue>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -161,6 +182,7 @@ pub fn collect(conn: &Connection, app_version: &str) -> Result<Manifest> {
                 credits: Vec::new(),
                 external_ids: Vec::new(),
                 seasons: Vec::new(),
+                custom_values: Vec::new(),
             },
         ))
     })?;
@@ -172,8 +194,21 @@ pub fn collect(conn: &Connection, app_version: &str) -> Result<Manifest> {
         entry.credits = credits_for(conn, id)?;
         entry.external_ids = external_ids_for(conn, id)?;
         entry.seasons = seasons_for(conn, id)?;
+        entry.custom_values = crate::db::custom_fields::values_for_entry(conn, id)?;
         entries.push(entry);
     }
+
+    let custom_fields = crate::db::custom_fields::list_fields(conn)?
+        .into_iter()
+        .map(|field| ManifestField {
+            key: field.key,
+            label: field.label,
+            kind: field.kind.as_str().to_string(),
+            applies_to: Some(field.applies_to),
+            unit: field.unit,
+            options: field.options,
+        })
+        .collect();
 
     Ok(Manifest {
         format: FORMAT.to_string(),
@@ -181,6 +216,7 @@ pub fn collect(conn: &Connection, app_version: &str) -> Result<Manifest> {
         app_version: app_version.to_string(),
         exported_at: timeutil::now_utc_rfc3339(),
         entries,
+        custom_fields,
     })
 }
 

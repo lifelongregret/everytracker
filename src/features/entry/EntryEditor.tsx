@@ -9,6 +9,7 @@ import { MEDIA_TYPE_LABELS_SINGULAR } from "../../lib/library";
 import { DEFAULT_STATUS, MEDIA_TYPES } from "../../lib/types";
 import type {
   Credit,
+  CustomField,
   Entry,
   EntryPatch,
   EntryStatus,
@@ -108,6 +109,8 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState("");
   const [credits, setCredits] = useState<NewCredit[]>([]);
+  const [fields, setFields] = useState<CustomField[]>([]);
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -120,15 +123,28 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
   const loadEntry = useCallback(
     async (id: number) => {
       try {
-        const [loaded, loadedTags, loadedCredits] = await Promise.all([
+        const [loaded, loadedTags, loadedCredits, allFields, values] = await Promise.all([
           api.getEntry(id),
           api.entryTags(id),
           api.entryCredits(id),
+          api.listCustomFields(),
+          api.entryFieldValues(id),
         ]);
         setEntry(loaded);
         setForm(formFrom(loaded));
         setTags(loadedTags.map((tag) => tag.name));
         setCredits(loadedCredits.map((credit: Credit) => ({ role: credit.role, name: credit.name })));
+
+        // Only the fields that apply to this media type are shown.
+        const applicable = allFields.filter(
+          (field) => field.appliesTo === "*" || field.appliesTo === loaded.mediaType,
+        );
+        setFields(applicable);
+        setFieldValues(
+          Object.fromEntries(
+            values.map((value) => [value.key, value.value ?? ""]),
+          ),
+        );
       } catch (cause) {
         onError(describeError(cause));
       }
@@ -224,6 +240,13 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
       await api.setEntryCredits(
         currentId,
         credits.filter((credit) => credit.role.trim() !== "" || credit.name.trim() !== ""),
+      );
+      await api.setEntryFieldValues(
+        currentId,
+        fields.map((field) => {
+          const raw = fieldValues[field.key] ?? "";
+          return { key: field.key, value: raw.trim() === "" ? null : raw };
+        }),
       );
       await loadEntry(currentId);
       onSaved();
@@ -603,6 +626,62 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
               />
             </div>
           </section>
+
+          {fields.length > 0 && (
+            <section>
+              <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Your fields</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {fields.map((field) => (
+                  <Field key={field.key} label={field.unit ? `${field.label} (${field.unit})` : field.label}>
+                    {field.kind === "boolean" ? (
+                      <label className="flex items-center gap-2 text-sm text-ink-300">
+                        <input
+                          type="checkbox"
+                          aria-label={field.label}
+                          checked={fieldValues[field.key] === "true"}
+                          onChange={(event) =>
+                            setFieldValues({
+                              ...fieldValues,
+                              [field.key]: event.target.checked ? "true" : "false",
+                            })
+                          }
+                        />
+                        {fieldValues[field.key] === "true" ? "Yes" : "No"}
+                      </label>
+                    ) : field.kind === "select" ? (
+                      <select
+                        aria-label={field.label}
+                        value={fieldValues[field.key] ?? ""}
+                        onChange={(event) =>
+                          setFieldValues({ ...fieldValues, [field.key]: event.target.value })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="">—</option>
+                        {field.options.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        aria-label={field.label}
+                        type={field.kind === "date" ? "date" : field.kind === "number" ? "number" : "text"}
+                        inputMode={field.kind === "number" ? "decimal" : undefined}
+                        value={fieldValues[field.key] ?? ""}
+                        onChange={(event) =>
+                          setFieldValues({ ...fieldValues, [field.key]: event.target.value })
+                        }
+                        placeholder={field.kind === "url" ? "https://…" : undefined}
+                        className={inputClass}
+                      />
+                    )}
+                  </Field>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section>
             <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Credits</h3>

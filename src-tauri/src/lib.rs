@@ -107,6 +107,13 @@ pub fn run() {
             commands::create_backup,
             commands::list_backups,
             commands::empty_trash,
+            commands::list_custom_fields,
+            commands::create_custom_field,
+            commands::update_custom_field,
+            commands::delete_custom_field,
+            commands::reorder_custom_fields,
+            commands::entry_field_values,
+            commands::set_entry_field_values,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {

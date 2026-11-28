@@ -27,6 +27,7 @@ import {
 } from "../../lib/library";
 import type { LibraryState } from "../../lib/library";
 import type {
+  CustomField,
   Entry,
   EntrySort,
   EntryStatus,
@@ -66,6 +67,7 @@ export function LibraryView({
   const [search, setSearch] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [tags, setTags] = useState<TagCount[]>([]);
+  const [fields, setFields] = useState<CustomField[]>([]);
   const [view, setView] = useState<LibraryViewMode>("grid");
   const [loading, setLoading] = useState(true);
   const [everLoaded, setEverLoaded] = useState(false);
@@ -82,12 +84,14 @@ export function LibraryView({
 
   const load = useCallback(async () => {
     try {
-      const [nextEntries, nextTags] = await Promise.all([
+      const [nextEntries, nextTags, nextFields] = await Promise.all([
         api.listEntries(toFilter(state)),
         api.listTags(),
+        api.listCustomFields(),
       ]);
       setEntries(nextEntries);
       setTags(nextTags);
+      setFields(nextFields);
       // Drop selections that are no longer visible.
       setSelected((previous) => {
         const visible = new Set(nextEntries.map((entry) => entry.id));
@@ -241,6 +245,25 @@ export function LibraryView({
           options={SORT_OPTIONS}
           onChange={(sort: EntrySort) => patch({ sort })}
         />
+
+        {state.sort === "custom" && (
+          <Dropdown
+            label="Sort field"
+            value={state.customField}
+            options={[
+              { value: "none", label: "Choose field…" },
+              ...fields
+                .filter(
+                  (field) =>
+                    state.mediaType === "all" ||
+                    field.appliesTo === "*" ||
+                    field.appliesTo === state.mediaType,
+                )
+                .map((field) => ({ value: field.key, label: field.label })),
+            ]}
+            onChange={(customField) => patch({ customField })}
+          />
+        )}
 
         <button
           type="button"

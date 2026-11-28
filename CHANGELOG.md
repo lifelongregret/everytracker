@@ -8,6 +8,33 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+Your library, your fields.
+
+### Added
+
+- **Custom fields**: define a field once — label, kind, and which media types it applies to — and
+  it appears on every entry in scope.
+  - Kinds: text, number, date, yes/no, list (with options), and link (validated as http/https).
+  - Scope: all types, or one (`Lent to` can be books-only).
+  - Fields are ordered, and the order is what the entry form uses.
+  - Renaming a field keeps its key, because exports and stored values are addressed by key.
+  - Deleting a field deletes its values: they have no meaning without the definition.
+- **Entry editor** gains a "Your fields" section with the right control per kind.
+- **Sort by a custom field** from the Library toolbar; the field picker only appears when sorting by
+  one, and entries without a value sort last in both directions. Numbers, dates and yes/no sort by
+  their typed column rather than as text.
+- **Export/import carry definitions and values**, by key. Export schema version is now 2; files
+  written by 0.3 (version 1) still import, and a value whose field does not exist locally recreates
+  the definition first.
+
+### Changed
+
+- 95 Rust tests and 50 frontend tests. The round-trip test now covers custom fields too.
+
+## [0.3.0] - 2026-11-28
+
 ## [0.3.0] - 2026-11-28
 
 Your library can now leave the machine and come back.

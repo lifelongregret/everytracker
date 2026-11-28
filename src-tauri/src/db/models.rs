@@ -119,6 +119,8 @@ pub enum EntrySort {
     Rating,
     Created,
     Finished,
+    /// Sort by a user-defined field; `EntryFilter::custom_field` names it.
+    Custom,
 }
 
 impl EntrySort {
@@ -128,6 +130,7 @@ impl EntrySort {
             EntrySort::Rating => "rating",
             EntrySort::Created => "created",
             EntrySort::Finished => "finished",
+            EntrySort::Custom => "custom",
         }
     }
 }
@@ -245,6 +248,8 @@ pub struct EntryFilter {
     pub include_deleted: Option<bool>,
     pub sort: Option<EntrySort>,
     pub descending: Option<bool>,
+    /// Field key used when `sort` is `Custom`.
+    pub custom_field: Option<String>,
 }
 
 pub const MAX_TITLE_LEN: usize = 500;

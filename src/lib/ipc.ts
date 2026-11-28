@@ -3,6 +3,7 @@ import type {
   AppStatus,
   BackupInfo,
   Credit,
+  CustomField,
   Entry,
   EntryCounts,
   EntryFilter,
@@ -10,6 +11,8 @@ import type {
   Episode,
   ImportReport,
   ExternalId,
+  FieldInput,
+  FieldValue,
   NewCredit,
   NewEntry,
   Season,
@@ -67,6 +70,23 @@ export const api = {
   listBackups: () => invoke<BackupInfo[]>("list_backups"),
 
   emptyTrash: () => invoke<number>("empty_trash"),
+
+  // Custom fields
+  listCustomFields: () => invoke<CustomField[]>("list_custom_fields"),
+
+  createCustomField: (input: FieldInput) => invoke<CustomField>("create_custom_field", { input }),
+
+  updateCustomField: (id: number, input: FieldInput) =>
+    invoke<CustomField>("update_custom_field", { id, input }),
+
+  deleteCustomField: (id: number) => invoke<void>("delete_custom_field", { id }),
+
+  reorderCustomFields: (ids: number[]) => invoke<void>("reorder_custom_fields", { ids }),
+
+  entryFieldValues: (entryId: number) => invoke<FieldValue[]>("entry_field_values", { entryId }),
+
+  setEntryFieldValues: (entryId: number, values: FieldValue[]) =>
+    invoke<FieldValue[]>("set_entry_field_values", { entryId, values }),
 
   // Tags
   listTags: () => invoke<TagCount[]>("list_tags"),

@@ -305,10 +305,24 @@ pub fn list(conn: &Connection, filter: &EntryFilter) -> Result<Vec<Entry>> {
         }
     }
 
+    let sort = filter.sort.unwrap_or_default();
+    let custom = if sort == super::models::EntrySort::Custom {
+        let key = filter
+            .custom_field
+            .as_deref()
+            .ok_or_else(|| Error::Validation("choose a field to sort by".into()))?;
+        let field = super::custom_fields::find_field(conn, key)?
+            .ok_or_else(|| Error::Validation(format!("there is no custom field called '{key}'")))?;
+        Some((field.id, column_for(field.kind)))
+    } else {
+        None
+    };
+
     sql.push_str(" ORDER BY ");
     sql.push_str(&order_clause(
-        filter.sort.unwrap_or_default(),
+        sort,
         filter.descending.unwrap_or(false),
+        custom,
     ));
 
     let mut statement = conn.prepare(&sql)?;
@@ -322,7 +336,22 @@ pub fn list(conn: &Connection, filter: &EntryFilter) -> Result<Vec<Entry>> {
     Ok(entries)
 }
 
-fn order_clause(sort: super::models::EntrySort, descending: bool) -> String {
+/// The shadow column a kind sorts by. Text is folded so case does not decide order.
+fn column_for(kind: super::custom_fields::FieldKind) -> &'static str {
+    use super::custom_fields::FieldKind;
+    match kind {
+        FieldKind::Number => "value_num",
+        FieldKind::Date => "value_date",
+        FieldKind::Boolean => "value_bool",
+        FieldKind::Text | FieldKind::Url | FieldKind::Select => "lower(value_text)",
+    }
+}
+
+fn order_clause(
+    sort: super::models::EntrySort,
+    descending: bool,
+    custom: Option<(i64, &'static str)>,
+) -> String {
     use super::models::EntrySort;
 
     let direction = if descending { "DESC" } else { "ASC" };
@@ -337,6 +366,16 @@ fn order_clause(sort: super::models::EntrySort, descending: bool) -> String {
         EntrySort::Finished => {
             format!("v.finished_on IS NULL ASC, v.finished_on {direction}, v.sort_title ASC, v.id")
         }
+        EntrySort::Custom => match custom {
+            Some((field_id, column)) => {
+                let value = format!(
+                    "(SELECT {column} FROM entry_custom_values cv WHERE cv.entry_id = v.id AND cv.field_id = {field_id})"
+                );
+                // Entries without a value sort last, in both directions.
+                format!("{value} IS NULL ASC, {value} {direction}, v.sort_title ASC, v.id")
+            }
+            None => "v.sort_title ASC, v.id".to_string(),
+        },
     }
 }
 

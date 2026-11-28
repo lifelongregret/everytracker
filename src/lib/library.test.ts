@@ -104,6 +104,7 @@ describe("toFilter", () => {
       search: "  frieren  ",
       sort: "rating",
       descending: true,
+      customField: "none",
     });
 
     expect(filter).toEqual({
@@ -115,6 +116,7 @@ describe("toFilter", () => {
       search: "frieren",
       sort: "rating",
       descending: true,
+      customField: null,
     });
   });
 

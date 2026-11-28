@@ -98,6 +98,29 @@ fn populate(conn: &Connection, paths: &AppPaths) -> i64 {
     // And a cover on the game.
     everytracker_lib::covers::store_bytes(conn, paths, game.id, &image_bytes()).unwrap();
 
+    // A user-defined field, scoped to games, with a value.
+    let field = everytracker_lib::db::custom_fields::create_field(
+        conn,
+        &everytracker_lib::db::custom_fields::FieldInput {
+            label: "Hours played".into(),
+            key: None,
+            kind: everytracker_lib::db::custom_fields::FieldKind::Number,
+            applies_to: Some("game".into()),
+            unit: Some("hours".into()),
+            options: Vec::new(),
+        },
+    )
+    .unwrap();
+    everytracker_lib::db::custom_fields::set_values(
+        conn,
+        game.id,
+        &[everytracker_lib::db::custom_fields::FieldValue {
+            key: field.key,
+            value: Some("42.5".into()),
+        }],
+    )
+    .unwrap();
+
     game.id
 }
 

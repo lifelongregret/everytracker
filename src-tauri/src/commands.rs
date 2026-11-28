@@ -13,6 +13,7 @@ use tauri::State;
 use crate::backup::{self, BackupInfo};
 use crate::db;
 use crate::db::credits::{Credit, NewCredit};
+use crate::db::custom_fields::{CustomField, FieldInput, FieldValue};
 use crate::db::entries::EntryCounts;
 use crate::db::external_ids::ExternalId;
 use crate::db::models::{Entry, EntryFilter, EntryPatch, NewEntry};
@@ -261,6 +262,51 @@ pub fn empty_trash(state: State<'_, AppState>) -> Result<usize> {
         let _ = crate::covers::remove_orphans(connection, &state.paths);
         Ok(removed)
     })
+}
+
+// ------------------------------------------------------- custom fields
+
+#[tauri::command]
+pub fn list_custom_fields(state: State<'_, AppState>) -> Result<Vec<CustomField>> {
+    state.with_connection(db::custom_fields::list_fields)
+}
+
+#[tauri::command]
+pub fn create_custom_field(state: State<'_, AppState>, input: FieldInput) -> Result<CustomField> {
+    state.with_connection(|connection| db::custom_fields::create_field(connection, &input))
+}
+
+#[tauri::command]
+pub fn update_custom_field(
+    state: State<'_, AppState>,
+    id: i64,
+    input: FieldInput,
+) -> Result<CustomField> {
+    state.with_connection(|connection| db::custom_fields::update_field(connection, id, &input))
+}
+
+#[tauri::command]
+pub fn delete_custom_field(state: State<'_, AppState>, id: i64) -> Result<()> {
+    state.with_connection(|connection| db::custom_fields::delete_field(connection, id))
+}
+
+#[tauri::command]
+pub fn reorder_custom_fields(state: State<'_, AppState>, ids: Vec<i64>) -> Result<()> {
+    state.with_connection(|connection| db::custom_fields::reorder(connection, &ids))
+}
+
+#[tauri::command]
+pub fn entry_field_values(state: State<'_, AppState>, entry_id: i64) -> Result<Vec<FieldValue>> {
+    state.with_connection(|connection| db::custom_fields::values_for_entry(connection, entry_id))
+}
+
+#[tauri::command]
+pub fn set_entry_field_values(
+    state: State<'_, AppState>,
+    entry_id: i64,
+    values: Vec<FieldValue>,
+) -> Result<Vec<FieldValue>> {
+    state.with_connection(|connection| db::custom_fields::set_values(connection, entry_id, &values))
 }
 
 fn stamp_for_name() -> String {
