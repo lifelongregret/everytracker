@@ -42,3 +42,8 @@ src-tauri/gen/schemas
 # Coverage
 coverage
 *.profraw
+
+# Local build artefacts: binaries and their checksum files.
+*.AppImage.sha256sum
+*.deb
+*.rpm
