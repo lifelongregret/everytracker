@@ -8,13 +8,11 @@ import { api } from "../../lib/ipc";
 import { MEDIA_TYPE_LABELS_SINGULAR } from "../../lib/library";
 import { DEFAULT_STATUS, MEDIA_TYPES } from "../../lib/types";
 import type {
-  Credit,
   CustomField,
   Entry,
   EntryPatch,
   EntryStatus,
   MediaType,
-  NewCredit,
   ProgressUnit,
   ShowCategory,
 } from "../../lib/types";
@@ -107,9 +105,6 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
   const [currentId, setCurrentId] = useState<number | null>(entryId);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagDraft, setTagDraft] = useState("");
-  const [credits, setCredits] = useState<NewCredit[]>([]);
   const [fields, setFields] = useState<CustomField[]>([]);
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -125,17 +120,13 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
   const loadEntry = useCallback(
     async (id: number) => {
       try {
-        const [loaded, loadedTags, loadedCredits, allFields, values] = await Promise.all([
+        const [loaded, allFields, values] = await Promise.all([
           api.getEntry(id),
-          api.entryTags(id),
-          api.entryCredits(id),
           api.listCustomFields(),
           api.entryFieldValues(id),
         ]);
         setEntry(loaded);
         setForm(formFrom(loaded));
-        setTags(loadedTags.map((tag) => tag.name));
-        setCredits(loadedCredits.map((credit: Credit) => ({ role: credit.role, name: credit.name })));
 
         // Only the fields that apply to this media type are shown.
         const applicable = allFields.filter(
@@ -238,11 +229,6 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
     setProblem(null);
     try {
       await api.updateEntry(currentId, patchBody);
-      await api.setEntryTags(currentId, tags);
-      await api.setEntryCredits(
-        currentId,
-        credits.filter((credit) => credit.role.trim() !== "" || credit.name.trim() !== ""),
-      );
       await api.setEntryFieldValues(
         currentId,
         fields.map((field) => {
@@ -362,7 +348,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
             />
           </Field>
           <p className="w-full text-xs text-ink-500">
-            Create the entry first; tags, credits, seasons and dates appear right after.
+            Create the entry first; seasons and dates appear right after.
           </p>
         </div>
       ) : !form || !entry ? (
@@ -591,44 +577,6 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
             />
           </Field>
 
-          <section>
-            <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Tags</h3>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1 rounded-full border border-surface-600 px-2 py-0.5 text-xs text-ink-300"
-                >
-                  {tag}
-                  <button
-                    type="button"
-                    aria-label={`Remove tag ${tag}`}
-                    onClick={() => setTags(tags.filter((candidate) => candidate !== tag))}
-                    className="text-ink-500 hover:text-ink-100"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              <input
-                value={tagDraft}
-                onChange={(event) => setTagDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === ",") {
-                    event.preventDefault();
-                    const name = tagDraft.trim().replace(/,$/, "");
-                    if (name && !tags.some((tag) => tag.toLowerCase() === name.toLowerCase())) {
-                      setTags([...tags, name]);
-                    }
-                    setTagDraft("");
-                  }
-                }}
-                placeholder="Add a tag…"
-                aria-label="Add a tag"
-                className={`${inputClass} w-40`}
-              />
-            </div>
-          </section>
 
           {fields.length > 0 && (
             <section>
@@ -686,46 +634,6 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
             </section>
           )}
 
-          <section>
-            <h3 className="mb-2 text-xs uppercase tracking-wide text-ink-500">Credits</h3>
-            <ul className="flex flex-col gap-1.5">
-              {credits.map((credit, index) => (
-                <li key={index} className="flex items-center gap-1.5">
-                  <input
-                    value={credit.role}
-                    onChange={(event) =>
-                      setCredits(credits.map((item, position) => (position === index ? { ...item, role: event.target.value } : item)))
-                    }
-                    placeholder="Role"
-                    aria-label={`Role ${index + 1}`}
-                    className={`${inputClass} w-36`}
-                  />
-                  <input
-                    value={credit.name}
-                    onChange={(event) =>
-                      setCredits(credits.map((item, position) => (position === index ? { ...item, name: event.target.value } : item)))
-                    }
-                    placeholder="Name"
-                    aria-label={`Name ${index + 1}`}
-                    className={`${inputClass} flex-1`}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Remove credit ${index + 1}`}
-                    onClick={() => setCredits(credits.filter((_, position) => position !== index))}
-                    className="px-2 text-ink-500 hover:text-ink-100"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-2">
-              <Button onClick={() => setCredits([...credits, { role: "", name: "" }])}>
-                + Add credit
-              </Button>
-            </div>
-          </section>
 
           {entry.mediaType === "show" && (
             <section>

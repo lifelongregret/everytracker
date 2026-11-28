@@ -194,35 +194,16 @@ describe("LibraryView", () => {
     expect(screen.getByText(/one type at a time for status/i)).toBeInTheDocument();
   });
 
-  it("sorts by a custom field once one exists", async () => {
+  it("offers four sort keys and no custom-field option", async () => {
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
-    apiMock.listCustomFields.mockResolvedValue([
-      {
-        id: 1,
-        key: "lent_to",
-        label: "Lent to",
-        kind: "text",
-        appliesTo: "book",
-        unit: null,
-        options: [],
-        position: 0,
-      },
-    ]);
 
     renderLibrary();
     await screen.findByText("Your shelf is empty.");
 
-    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "custom");
-    // The field picker only exists while sorting by a custom field.
-    expect(screen.getByLabelText("Sort field")).toBeInTheDocument();
+    const sort = screen.getByLabelText("Sort by") as HTMLSelectElement;
+    const options = [...sort.options].map((option) => option.textContent);
 
-    await userEvent.selectOptions(screen.getByLabelText("Sort field"), "lent_to");
-
-    await waitFor(() =>
-      expect(apiMock.listEntries).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort: "custom", customField: "lent_to" }),
-      ),
-    );
+    expect(options).toEqual(["Title", "Rating", "Time added", "Time completed"]);
   });
 });

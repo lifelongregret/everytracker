@@ -307,7 +307,6 @@ export interface FileImportReport {
 /** Store library import (Steam, GOG). ----------------------------------------------------- */
 
 export interface SteamSettings {
-  hasKey: boolean;
   steamId: string | null;
 }
 

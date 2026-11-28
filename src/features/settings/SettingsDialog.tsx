@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { Button, Dialog, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { formatDate, formatTitleWithYear } from "../../lib/format";
@@ -171,7 +172,7 @@ export function SettingsDialog({
       <section className="mt-6">
         <h3 className="text-xs uppercase tracking-wide text-ink-500">Backups</h3>
         <p className="mt-2 text-xs text-ink-500">
-          A copy is taken every time the app starts, and the newest ten are kept.
+          A copy is taken every time the app starts, and the newest three are kept.
         </p>
         <div className="mt-2 flex items-center gap-2">
           <Button
@@ -277,9 +278,10 @@ export function SettingsDialog({
         onChanged={onChanged}
         onNotice={onNotice}
         onError={onError}
+        steam={<StoreLibrariesSection onChanged={onChanged} onNotice={onNotice} onError={onError} />}
       />
 
-      <StoreLibrariesSection onChanged={onChanged} onNotice={onNotice} onError={onError} />
+      <CoverArtSection onNotice={onNotice} onError={onError} />
 
       <ProvidersSection providers={providers} onChanged={load} onError={onError} />
 
@@ -622,13 +624,12 @@ function ProvidersSection({
   return (
     <section className="mt-6">
       <h3 className="text-xs uppercase tracking-wide text-ink-500">Providers</h3>
-      <p className="mt-2 text-xs text-ink-500">
-        Lookups run from this app, never from the interface, so keys stay in the OS keyring and out
-        of any export.
-      </p>
+
 
       <ul className="mt-2 flex flex-col gap-3">
-        {providers.map((provider) => (
+        {providers
+          .filter((provider) => provider.requiresKey)
+          .map((provider) => (
           <li key={provider.id} className="rounded-md border border-surface-700 bg-surface-800/40 p-3">
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-sm text-ink-100">{provider.label}</span>
@@ -721,11 +722,13 @@ function ServiceImportSection({
   onChanged,
   onNotice,
   onError,
+  steam,
 }: {
   importers: ImporterInfo[];
   onChanged: () => void;
   onNotice: (message: string) => void;
   onError: (message: string) => void;
+  steam: ReactNode;
 }) {
   const [importerId, setImporterId] = useState(importers[0]?.id ?? "");
   const [preview, setPreview] = useState<FileImportPreview | null>(null);
@@ -833,16 +836,13 @@ function ServiceImportSection({
           )}
         </div>
       )}
+
+      {steam}
     </section>
   );
 }
 
-/**
- * Whole games libraries from a store.
- *
- * Steam has an API, so it needs a free key and the account's SteamID64. GOG has
- * none, so that import reads the library file Heroic keeps on disk.
- */
+/** A whole Steam library, signed in rather than typed. */
 function StoreLibrariesSection({
   onChanged,
   onNotice,
@@ -853,24 +853,15 @@ function StoreLibrariesSection({
   onError: (message: string) => void;
 }) {
   const [steam, setSteam] = useState<SteamSettings | null>(null);
-  const [key, setKey] = useState("");
-  const [steamId, setSteamId] = useState("");
-  const [fetchCovers, setFetchCovers] = useState(false);
-  const [busy, setBusy] = useState<"steam" | "local" | "signin" | "gog" | null>(null);
+  const [busy, setBusy] = useState<"steam" | "local" | "signin" | null>(null);
   const [report, setReport] = useState<LibraryImportReport | null>(null);
-  const [gridKey, setGridKey] = useState("");
-  const [hasGridKey, setHasGridKey] = useState(false);
 
   useEffect(() => {
     void api
       .steamSettings()
-      .then((current) => {
-        setSteam(current);
-        setSteamId(current.steamId ?? "");
-      })
+      .then(setSteam)
       .catch(() => setSteam(null));
 
-    void api.steamgriddbStatus().then(setHasGridKey).catch(() => setHasGridKey(false));
   }, []);
 
   async function signIn() {
@@ -879,7 +870,6 @@ function StoreLibrariesSection({
     try {
       const signed = await api.steamSignIn();
       setSteam(signed);
-      setSteamId(signed.steamId ?? "");
       onNotice("Signed in to Steam");
     } catch (cause) {
       onError(describeError(cause));
@@ -903,124 +893,70 @@ function StoreLibrariesSection({
     }
   }
 
-  async function importSteam() {
-    setBusy("steam");
-    setReport(null);
-    try {
-      const result = await api.steamLibraryImport(
-        key.trim() === "" ? null : key.trim(),
-        (steam?.steamId ?? steamId).trim(),
-        fetchCovers,
-      );
-      setReport(result);
-      setKey("");
-      onNotice(`${result.added} games imported from Steam`);
-      onChanged();
-      setSteam(await api.steamSettings());
-    } catch (cause) {
-      onError(describeError(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
+  return (
+    <div className="mt-2">
+      <div className="rounded-md border border-surface-700 bg-surface-800/40 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-ink-100">Steam</span>
+            {steam?.steamId ? (
+              <span className="text-xs text-ok">signed in</span>
+            ) : (
+              <span className="text-xs text-ink-500">not signed in</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => void signIn()} disabled={busy !== null}>
+              {busy === "signin" ? "Waiting for the browser…" : "Sign in with Steam"}
+            </Button>
+            <Button onClick={() => void importLocal()} disabled={busy !== null}>
+              {busy === "local" ? "Importing…" : "Import installed games"}
+            </Button>
+          </div>
+        </div>
+      </div>
 
-  async function importGog() {
-    setBusy("gog");
-    setReport(null);
-    try {
-      const result = await api.gogLibraryImport(null, fetchCovers);
-      if (!result) return;
-      setReport(result);
-      onNotice(`${result.added} games imported from GOG`);
-      onChanged();
-    } catch (cause) {
-      onError(describeError(cause));
-    } finally {
-      setBusy(null);
-    }
-  }
+      {report && (
+        <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
+          <p className="font-medium text-ink-100">
+            {report.source}: {report.added} added · {report.skipped} already here ·{" "}
+            {report.failed} failed
+            {report.covers > 0 ? ` · ${report.covers} covers` : ""}
+          </p>
+          {report.errors.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-danger">
+              {report.errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** SteamGridDB cover art, which is a setting rather than an import. */
+function CoverArtSection({
+  onNotice,
+  onError,
+}: {
+  onNotice: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [gridKey, setGridKey] = useState("");
+  const [hasGridKey, setHasGridKey] = useState(false);
+
+  useEffect(() => {
+    void api.steamgriddbStatus().then(setHasGridKey).catch(() => setHasGridKey(false));
+  }, []);
 
   return (
     <section className="mt-6">
-      <h3 className="text-xs uppercase tracking-wide text-ink-500">Store libraries</h3>
-      <p className="mt-2 text-xs text-ink-500">
-        Bring in every game you own on a store. Games already in the library are skipped, and play
-        time becomes progress in hours.
-      </p>
-
-      <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/40 p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-100">Steam</span>
-          {steam?.steamId ? (
-            <span className="text-xs text-ok">signed in · {steam.steamId}</span>
-          ) : (
-            <span className="text-xs text-ink-500">not signed in</span>
-          )}
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button onClick={() => void signIn()} disabled={busy !== null}>
-            {busy === "signin" ? "Waiting for the browser…" : "Sign in with Steam"}
-          </Button>
-          <Button onClick={() => void importLocal()} disabled={busy !== null}>
-            {busy === "local" ? "Importing…" : "Import installed games"}
-          </Button>
-        </div>
-
-        <p className="mt-1.5 text-[11px] text-ink-500">
-          Signing in confirms your SteamID in the browser, so it never has to be typed. Importing
-          installed games reads what Steam already knows on this machine — no key, no network.
-        </p>
-
-        <details className="mt-2">
-          <summary className="cursor-pointer text-[11px] text-ink-500 hover:text-ink-300">
-            Full library from Steam (needs a free Web API key)
-          </summary>
-          <p className="mt-1 text-[11px] text-ink-500">
-            Steam's owned-games endpoint requires a publisher key — OpenID grants no API access, so
-            this is the only way to see games that are not installed here. A key is free at
-            steamcommunity.com/dev/apikey, and the profile's game details must be public.
-          </p>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
-              Web API key
-              <input
-                aria-label="Steam Web API key"
-                type="password"
-                value={key}
-                onChange={(event) => setKey(event.target.value)}
-                placeholder={steam?.hasKey ? "Replace the stored key…" : "32 hex characters"}
-                className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
-              />
-            </label>
-            <Button
-              onClick={() => void importSteam()}
-              disabled={busy !== null || !steam?.steamId}
-            >
-              {busy === "steam" ? "Importing…" : "Import full library"}
-            </Button>
-          </div>
-        </details>
-      </div>
-
+      <h3 className="text-xs uppercase tracking-wide text-ink-500">Cover art</h3>
       <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-100">GOG</span>
-          <span className="ml-auto text-xs text-ink-500">no public API</span>
-        </div>
-        <p className="mt-1 text-[11px] text-ink-500">
-          GOG does not offer a library API, so this reads the cache Heroic keeps at
-          <code className="mx-1">~/.config/heroic/store_cache/gog_library.json</code>. If it is not
-          there, you pick the file.
-        </p>
-        <Button className="mt-2" onClick={() => void importGog()} disabled={busy !== null}>
-          {busy === "gog" ? "Importing…" : "Import GOG library"}
-        </Button>
-      </div>
-
-      <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-100">Cover art</span>
+          <span className="text-sm text-ink-100">SteamGridDB</span>
           <span className="ml-auto text-xs text-ink-500">
             {hasGridKey ? "SteamGridDB key stored" : "SteamGridDB key needed"}
           </span>
@@ -1079,31 +1015,6 @@ function StoreLibrariesSection({
         </p>
       </div>
 
-      <label className="mt-2 flex items-center gap-2 text-xs text-ink-300">
-        <input
-          type="checkbox"
-          checked={fetchCovers}
-          onChange={(event) => setFetchCovers(event.target.checked)}
-        />
-        Download cover art for imported games (slower)
-      </label>
-
-      {report && (
-        <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
-          <p className="font-medium text-ink-100">
-            {report.source}: {report.added} added · {report.skipped} already here ·{" "}
-            {report.failed} failed
-            {report.covers > 0 ? ` · ${report.covers} covers` : ""}
-          </p>
-          {report.errors.length > 0 && (
-            <ul className="mt-1 list-inside list-disc text-danger">
-              {report.errors.map((error) => (
-                <li key={error}>{error}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
     </section>
   );
 }

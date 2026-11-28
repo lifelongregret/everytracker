@@ -12,7 +12,7 @@ use serde::Serialize;
 use crate::error::Result;
 use crate::paths::AppPaths;
 
-pub const MAX_BACKUPS: usize = 10;
+pub const MAX_BACKUPS: usize = 3;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

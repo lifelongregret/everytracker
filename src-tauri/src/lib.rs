@@ -155,8 +155,6 @@ pub fn run() {
             commands::importer_list,
             commands::importer_preview,
             commands::importer_commit,
-            commands::steam_library_import,
-            commands::gog_library_import,
             commands::steam_settings,
             commands::steam_sign_in,
             commands::steam_local_import,

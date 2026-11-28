@@ -58,7 +58,6 @@ export const SORT_OPTIONS: Option<EntrySort>[] = [
   { value: "rating", label: "Rating" },
   { value: "created", label: "Time added" },
   { value: "finished", label: "Time completed" },
-  { value: "custom", label: "Custom field" },
 ];
 
 export const GRADE_FILTER_OPTIONS: Option<Grade | "none" | "any">[] = [

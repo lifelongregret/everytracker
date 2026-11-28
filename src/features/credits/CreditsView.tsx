@@ -8,10 +8,8 @@ interface Props {
 }
 
 /**
- * The Credits tab is a licensing requirement, not decoration: GPL-3.0 needs the
- * copyright and warranty notice, and every metadata provider will require its
- * own attribution here. Only providers that are actually enabled are listed, so
- * the app never claims data it is not fetching.
+ * Provider attribution, which is a condition of using some of the data sources:
+ * TMDB's terms, for instance, require their notice wherever their data appears.
  */
 export function CreditsView({ version }: Props) {
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
@@ -24,7 +22,7 @@ export function CreditsView({ version }: Props) {
   }, []);
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="mx-auto flex h-full max-w-3xl flex-col px-6 py-10">
       <div className="flex items-center gap-4">
         <Logo />
         <div>
@@ -34,31 +32,6 @@ export function CreditsView({ version }: Props) {
           </p>
         </div>
       </div>
-
-      <section className="mt-10">
-        <h2 className="text-xs uppercase tracking-wide text-ink-500">Licence</h2>
-        <p className="mt-2 text-sm leading-6 text-ink-300">
-          EveryTracker is free software: you can redistribute it and/or modify it under the terms of
-          the GNU General Public License as published by the Free Software Foundation, either version
-          3 of the License, or (at your option) any later version.
-        </p>
-        <p className="mt-2 text-sm leading-6 text-ink-300">
-          It is distributed in the hope that it will be useful, but <strong>without any warranty</strong>;
-          without even the implied warranty of merchantability or fitness for a particular purpose.
-          See the GNU General Public License for more details.
-        </p>
-        <p className="mt-2 text-sm text-ink-500">
-          Copyright © 2026 lifelongregret ·{" "}
-          <a
-            href="https://github.com/lifelongregret/everytracker"
-            target="_blank"
-            rel="noreferrer"
-            className="text-accent-400 hover:underline"
-          >
-            source code
-          </a>
-        </p>
-      </section>
 
       <section className="mt-10">
         <h2 className="text-xs uppercase tracking-wide text-ink-500">Data providers</h2>
@@ -85,19 +58,19 @@ export function CreditsView({ version }: Props) {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-xs text-ink-500">
-          Only providers you have actually enabled are listed, so this app never claims data it is
-          not fetching.
-        </p>
       </section>
 
-      <section className="mt-10">
-        <h2 className="text-xs uppercase tracking-wide text-ink-500">Your data</h2>
-        <p className="mt-2 text-sm leading-6 text-ink-300">
-          EveryTracker has no account, no sync and no telemetry. Your library is a single SQLite
-          file on this machine, and nothing leaves it unless you export it.
-        </p>
-      </section>
+      <footer className="mt-auto border-t border-surface-800 pt-6 text-xs text-ink-500">
+        Copyright © {new Date().getFullYear()} lifelongregret ·{" "}
+        <a
+          href="https://github.com/lifelongregret/everytracker"
+          target="_blank"
+          rel="noreferrer"
+          className="text-accent-400 hover:underline"
+        >
+          source code
+        </a>
+      </footer>
     </div>
   );
 }

@@ -105,12 +105,6 @@ export const api = {
   clearSteamgriddbKey: () => invoke<void>("clear_steamgriddb_key"),
   steamgriddbStatus: () => invoke<boolean>("steamgriddb_status"),
 
-  steamLibraryImport: (key: string | null, steamId: string, fetchCovers: boolean) =>
-    invoke<LibraryImportReport>("steam_library_import", { key, steamId, fetchCovers }),
-
-  gogLibraryImport: (path: string | null, fetchCovers: boolean) =>
-    invoke<LibraryImportReport | null>("gog_library_import", { path, fetchCovers }),
-
   // Metadata
   metadataProviders: () => invoke<ProviderInfo[]>("metadata_providers"),
 

@@ -1,15 +1,7 @@
-//! Pulling a whole games library out of another store.
-//!
-//! Steam has a proper API, so it needs only a free key and a SteamID. GOG has
-//! no public library API at all, so the only honest route is the library file
-//! its launchers keep on disk — Heroic's `gog_library.json` — and this module
-//! says so plainly instead of pretending otherwise.
-
-use std::path::Path;
+//! Pulling a whole games library out of Steam.
 
 use rusqlite::Connection;
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::Serialize;
 
 use crate::covers;
 use crate::db::{entries, settings};
@@ -18,7 +10,6 @@ use crate::metadata::Http;
 use crate::paths::AppPaths;
 
 pub const STEAM_ID_KEY: &str = "steam_id";
-pub const STEAM_KEY_NAME: &str = "steam-web";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -59,159 +50,6 @@ pub struct StoreGame {
     source: &'static str,
     played_minutes: Option<i64>,
     cover_url: Option<String>,
-}
-
-// ------------------------------------------------------------------- steam
-
-#[derive(Deserialize)]
-struct OwnedGames {
-    response: OwnedGamesBody,
-}
-
-#[derive(Deserialize)]
-struct OwnedGamesBody {
-    #[serde(default)]
-    games: Vec<SteamGame>,
-}
-
-#[derive(Deserialize)]
-struct SteamGame {
-    appid: i64,
-    name: Option<String>,
-    #[serde(default)]
-    playtime_forever: i64,
-}
-
-/// `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/`
-pub fn steam_games(http: &dyn Http, key: &str, steam_id: &str) -> Result<Vec<StoreGame>> {
-    let url = format!(
-        "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key={}&steamid={}&include_appinfo=1&include_played_free_games=1&format=json",
-        urlencoding::encode(key),
-        urlencoding::encode(steam_id.trim())
-    );
-
-    let payload = http.get_json(&url)?;
-    let parsed: OwnedGames = serde_json::from_value(payload).map_err(|error| {
-        Error::Validation(format!(
-            "Steam did not return a library: {error}. Check the SteamID and that the profile's game \
-             details are public."
-        ))
-    })?;
-
-    Ok(parsed
-        .response
-        .games
-        .into_iter()
-        .filter_map(|game| {
-            let title = game.name?;
-            if title.trim().is_empty() {
-                return None;
-            }
-            Some(StoreGame {
-                title,
-                external_id: game.appid.to_string(),
-                source: "steam",
-                played_minutes: Some(game.playtime_forever),
-                cover_url: Some(format!(
-                    "https://cdn.akamai.steamstatic.com/steam/apps/{}/header.jpg",
-                    game.appid
-                )),
-            })
-        })
-        .collect())
-}
-
-// --------------------------------------------------------------------- gog
-
-/// Heroic's cache of a GOG account's games.
-///
-/// The shape is `{ "games": [ { "app_name": "…", "title": "…" } ] }`; older
-/// builds wrote a bare array, so both are accepted.
-pub fn gog_games_from_json(payload: &Value) -> Vec<StoreGame> {
-    let list = payload
-        .get("games")
-        .and_then(Value::as_array)
-        .or_else(|| payload.as_array());
-
-    let Some(list) = list else {
-        return Vec::new();
-    };
-
-    list.iter()
-        .filter_map(|game| {
-            let title = game
-                .get("title")
-                .or_else(|| game.get("name"))
-                .and_then(Value::as_str)?
-                .trim()
-                .to_string();
-            if title.is_empty() {
-                return None;
-            }
-
-            let external_id = game
-                .get("app_name")
-                .or_else(|| game.get("appName"))
-                .or_else(|| game.get("id"))
-                .or_else(|| game.get("slug"))
-                .and_then(|value| {
-                    value
-                        .as_str()
-                        .map(str::to_string)
-                        .or_else(|| value.as_i64().map(|id| id.to_string()))
-                })?;
-
-            Some(StoreGame {
-                title,
-                external_id,
-                source: "gog",
-                played_minutes: None,
-                cover_url: game
-                    .get("art_square")
-                    .or_else(|| game.get("artSquare"))
-                    .and_then(Value::as_str)
-                    .map(str::to_string),
-            })
-        })
-        .collect()
-}
-
-/// Where Heroic keeps its cache, if it is installed for this user.
-pub fn heroic_library_path() -> Option<std::path::PathBuf> {
-    let home = std::env::var_os("HOME")?;
-
-    for relative in [
-        ".config/heroic/store_cache/gog_library.json",
-        ".var/app/com.heroicgameslauncher.hgl/config/heroic/store_cache/gog_library.json",
-    ] {
-        let candidate = std::path::PathBuf::from(&home).join(relative);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-
-    None
-}
-
-pub fn gog_games_from_file(path: &Path) -> Result<Vec<StoreGame>> {
-    let bytes = std::fs::read(path).map_err(|error| {
-        Error::Validation(format!("could not read {}: {error}", path.display()))
-    })?;
-    let payload: Value = serde_json::from_slice(&bytes).map_err(|error| {
-        Error::Validation(format!(
-            "{} is not the JSON this expects: {error}",
-            path.display()
-        ))
-    })?;
-
-    let games = gog_games_from_json(&payload);
-    if games.is_empty() {
-        return Err(Error::Validation(format!(
-            "{} contained no games. Point this at Heroic's gog_library.json.",
-            path.display()
-        )));
-    }
-    Ok(games)
 }
 
 // ------------------------------------------------------------------ writing
@@ -329,51 +167,6 @@ fn write_games(
     Ok(report)
 }
 
-pub fn import_steam(
-    conn: &Connection,
-    paths: &AppPaths,
-    http: &dyn Http,
-    key: &str,
-    steam_id: &str,
-    fetch_covers: bool,
-) -> Result<LibraryImportReport> {
-    let games = steam_games(http, key, steam_id)?;
-    if games.is_empty() {
-        return Err(Error::Validation(
-            "Steam returned an empty library. Either the SteamID is wrong or the profile's game \
-             details are private."
-                .into(),
-        ));
-    }
-
-    write_games(
-        conn,
-        paths,
-        Some(http),
-        games,
-        fetch_covers,
-        LibraryImportReport::new("Steam"),
-    )
-}
-
-pub fn import_gog(
-    conn: &Connection,
-    paths: &AppPaths,
-    http: &dyn Http,
-    path: &Path,
-    fetch_covers: bool,
-) -> Result<LibraryImportReport> {
-    let games = gog_games_from_file(path)?;
-    write_games(
-        conn,
-        paths,
-        Some(http),
-        games,
-        fetch_covers,
-        LibraryImportReport::new("GOG"),
-    )
-}
-
 /// Imports the games installed on this machine, with no key and no network.
 pub fn import_local_steam(
     conn: &Connection,
@@ -418,87 +211,70 @@ pub fn remembered_steam_id(conn: &Connection) -> Result<Option<String>> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+    use rusqlite::Connection;
 
-    #[test]
-    fn reads_heroic_libraries_in_both_shapes() {
-        let wrapped = serde_json::json!({
-            "games": [
-                { "app_name": "1207658924", "title": "Disco Elysium", "art_square": "https://x/a.jpg" },
-                { "app_name": "1423049311", "title": "Cyberpunk 2077" },
-                { "title": "" }
-            ]
-        });
-        let games = gog_games_from_json(&wrapped);
-        assert_eq!(games.len(), 2);
-        assert_eq!(games[0].title, "Disco Elysium");
-        assert_eq!(games[0].external_id, "1207658924");
-        assert_eq!(games[0].source, "gog");
-        assert_eq!(games[0].cover_url.as_deref(), Some("https://x/a.jpg"));
-
-        let bare = serde_json::json!([{ "id": 7, "name": "Morrowind" }]);
-        let games = gog_games_from_json(&bare);
-        assert_eq!(games[0].title, "Morrowind");
-        assert_eq!(games[0].external_id, "7");
+    fn memory() -> Connection {
+        crate::db::open_in_memory().expect("in-memory database")
     }
 
     #[test]
-    fn parses_a_steam_owned_games_response() {
-        struct Fixture(Value);
-        impl Http for Fixture {
-            fn get_json(&self, _url: &str) -> Result<Value> {
-                Ok(self.0.clone())
-            }
-            fn get_json_with_headers(&self, url: &str, _: &[(&str, &str)]) -> Result<Value> {
-                self.get_json(url)
-            }
-            fn post_json(&self, _: &str, _: &Value) -> Result<Value> {
-                Err(Error::Internal("unused".into()))
-            }
-            fn get_bytes(&self, _: &str) -> Result<Vec<u8>> {
-                Err(Error::Internal("unused".into()))
-            }
-        }
+    fn imports_local_games_with_play_time() {
+        let dir = std::env::temp_dir().join(format!("everytracker-local-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let paths = AppPaths::new(dir);
+        paths.ensure_dirs().unwrap();
 
-        let http = Fixture(serde_json::json!({
-            "response": { "games": [
-                { "appid": 1145360, "name": "Hades", "playtime_forever": 150 },
-                { "appid": 2, "name": "Unnamed" },
-                { "appid": 3 }
-            ]}
-        }));
+        let conn = memory();
+        let games = vec![
+            crate::steam_auth::LocalSteamGame {
+                app_id: "1145360".into(),
+                title: "Hades".into(),
+                playtime_minutes: 150,
+            },
+            crate::steam_auth::LocalSteamGame {
+                app_id: "570".into(),
+                title: "Dota 2".into(),
+                playtime_minutes: 0,
+            },
+        ];
 
-        let games = steam_games(&http, "key", "76561198000000000").unwrap();
-        assert_eq!(games.len(), 2);
-        assert_eq!(games[0].external_id, "1145360");
-        assert_eq!(games[0].played_minutes, Some(150));
-        assert_eq!(
-            games[0].cover_url.as_deref(),
-            Some("https://cdn.akamai.steamstatic.com/steam/apps/1145360/header.jpg")
-        );
+        let report = import_local_steam(&conn, &paths, games.clone()).unwrap();
+        assert_eq!(report.added, 2);
+        assert_eq!(report.covers, 0);
+
+        let entries = crate::db::entries::list(&conn, &Default::default()).unwrap();
+        let hades = entries.iter().find(|entry| entry.title == "Hades").unwrap();
+        assert_eq!(hades.status, "played");
+        assert_eq!(hades.progress, Some(2.5));
+        assert_eq!(hades.progress_unit.as_deref(), Some("hours"));
+
+        let dota = entries
+            .iter()
+            .find(|entry| entry.title == "Dota 2")
+            .unwrap();
+        assert_eq!(dota.status, "not_played");
+
+        // A second pass adds nothing.
+        let again = import_local_steam(&conn, &paths, games).unwrap();
+        assert_eq!(again.added, 0);
+        assert_eq!(again.skipped, 2);
+
+        std::fs::remove_dir_all(paths.data_dir()).unwrap();
     }
 
     #[test]
-    fn a_private_profile_is_reported_clearly() {
-        struct Empty;
-        impl Http for Empty {
-            fn get_json(&self, _url: &str) -> Result<Value> {
-                Ok(serde_json::json!({}))
-            }
-            fn get_json_with_headers(&self, url: &str, _: &[(&str, &str)]) -> Result<Value> {
-                self.get_json(url)
-            }
-            fn post_json(&self, _: &str, _: &Value) -> Result<Value> {
-                Err(Error::Internal("unused".into()))
-            }
-            fn get_bytes(&self, _: &str) -> Result<Vec<u8>> {
-                Err(Error::Internal("unused".into()))
-            }
-        }
+    fn an_empty_scan_is_reported() {
+        let dir = std::env::temp_dir().join(format!("everytracker-empty-{}", std::process::id()));
+        let paths = AppPaths::new(dir);
+        paths.ensure_dirs().unwrap();
+        let conn = memory();
 
-        let error = steam_games(&Empty, "key", "1").unwrap_err();
+        let error = import_local_steam(&conn, &paths, Vec::new()).unwrap_err();
         assert!(matches!(error, Error::Validation(_)));
+
+        std::fs::remove_dir_all(paths.data_dir()).unwrap();
     }
 }

@@ -8,6 +8,31 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-28
+
+### Removed
+
+- **GOG import, entirely.** It never had a public API to rely on, and reading a launcher's cache
+  file was too much machinery for the return.
+- **The Steam Web API key path.** Sign-in plus "Import installed games" covers a library without
+  asking for a publisher key; the key field, its command and its code are gone.
+- **Tags and credits in the entry editor.** Provider data and imports still carry them, but the
+  editor no longer has those two sections.
+- **Custom-field sorting** from the library toolbar; the four sort keys are title, rating, added and
+  completed.
+- **The licence paragraph, the provider footnote and the "your data" section** from Credits. The
+  copyright and source link moved to the bottom of that page.
+- **The providers list in Settings** now only shows what needs a key, so Open Library, AniList and
+  Steam are no longer listed there.
+
+### Changed
+
+- **Three rolling backups, not ten.** The oldest beyond three is pruned on every start.
+- **Every import lives in one place.** Steam sits inside "Import from another service" with the file
+  importers, instead of a separate "Store libraries" section with its own paragraphs.
+
+## [1.3.3] - 2026-11-28
+
 ## [1.3.3] - 2026-11-28
 
 ### Fixed

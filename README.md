@@ -26,19 +26,20 @@ library is a single SQLite file on your own disk.
   renders the whole board — every row, not just the visible part — with the wordmark in the corner.
 - **Covers.** Pick any image; it is scaled to 900px, re-encoded, and stored once even if several
   entries use it.
-- **Tags, credits and your own fields.** Text, number, date, yes/no, list and link fields, scoped to
-  one media type or all of them, and sortable.
+- **Your own fields.** Text, number, date, yes/no, list and link fields, scoped to one media type or
+  all of them.
 - **Two views.** A cover grid, and a dense list with inline status and rating editing and bulk
-  actions.
+  actions. Sort by title, rating, when it was added or when it was finished.
 - **Type-ahead add.** Start typing a title and the suggested matches appear from the catalogue for
-  that media type; picking one creates the entry and fills it in — description, year, credits, cover
-  and, for shows, the seasons and episodes.
+  that media type; picking one creates the entry and fills it in — description, year, cover and, for
+  shows, the seasons and episodes.
 - **Metadata from the web, optional.** Open Library (books), AniList (anime), Steam (games) and
   TMDB (movies and shows, needs a free key). Search, preview a field-by-field diff, then take only
   what you want.
 - **Your data stays yours.** JSON or `.backlog` export (with covers), import that merges instead of
-  overwriting, ten rolling backups, and a trash you can restore from.
-- **Importers** for Goodreads, Letterboxd, MyAnimeList and AniList exports.
+  overwriting, three rolling backups, and a trash you can restore from.
+- **Importers** for Goodreads, Letterboxd, MyAnimeList and AniList exports, plus a whole Steam
+  library from the installation on this machine.
 
 ## Install
 
