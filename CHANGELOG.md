@@ -8,6 +8,17 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-11-29
+
+### Fixed
+
+- **A backup test had been failing since 1.4.0 without anyone noticing.** It still expected ten
+  snapshots to be kept after that line dropped the limit to three, and the local gate had been
+  piping `cargo test` into a summary that discarded the exit code. The test now derives its
+  expectation from `MAX_BACKUPS`, and the gate checks exit codes.
+
+## [1.9.0] - 2026-11-29
+
 ## [1.9.0] - 2026-11-29
 
 ### Changed

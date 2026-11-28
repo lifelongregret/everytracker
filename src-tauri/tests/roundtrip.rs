@@ -332,7 +332,7 @@ fn empty_trash_removes_deleted_entries_and_reports_the_count() {
 }
 
 #[test]
-fn backups_are_written_and_pruned_to_the_newest_ten() {
+fn backups_are_pruned_to_the_newest_few() {
     let paths = temp_paths("prune");
 
     // Files are named with a fixed-width stamp, so names sort chronologically.
@@ -342,12 +342,14 @@ fn backups_are_written_and_pruned_to_the_newest_ten() {
     }
 
     let removed = backup::prune(&paths).unwrap();
-    assert_eq!(removed, 2);
+    // Everything beyond the retention limit goes; the limit lives in one place.
+    assert_eq!(removed, 12 - backup::MAX_BACKUPS);
 
     let left = backup::list(&paths).unwrap();
     assert_eq!(left.len(), backup::MAX_BACKUPS);
     // The newest survive.
     assert!(left[0].file_name.contains("20260111"));
+    assert!(!left.last().unwrap().file_name.contains("20260100"));
 
     std::fs::remove_dir_all(paths.data_dir()).unwrap();
 }
