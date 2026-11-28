@@ -92,6 +92,12 @@ export const api = {
   // Whole store libraries
   steamSettings: () => invoke<SteamSettings>("steam_settings"),
 
+  /** Opens Steam's OpenID page; resolves the SteamID64. */
+  steamSignIn: () => invoke<SteamSettings>("steam_sign_in"),
+
+  /** Games installed on this machine: no key, no network. */
+  steamLocalImport: () => invoke<LibraryImportReport>("steam_local_import"),
+
   steamLibraryImport: (key: string | null, steamId: string, fetchCovers: boolean) =>
     invoke<LibraryImportReport>("steam_library_import", { key, steamId, fetchCovers }),
 

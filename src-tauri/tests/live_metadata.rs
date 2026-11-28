@@ -135,3 +135,24 @@ fn suggestions_come_back_for_every_type_that_has_a_keyless_provider() {
     // Two characters is the floor; one is not worth a request.
     assert!(suggest(&http, MediaType::Game, "h", 12).is_empty());
 }
+
+#[test]
+#[ignore = "reads the Steam installation on this machine"]
+fn the_local_steam_scan_finds_games_and_play_time() {
+    let roots = everytracker_lib::steam_auth::steam_roots();
+    println!("steam roots: {roots:?}");
+
+    let games = everytracker_lib::steam_auth::installed_games();
+    println!("{} games found", games.len());
+    for game in games.iter().take(8) {
+        println!("  {} — {} min", game.title, game.playtime_minutes);
+    }
+
+    if !roots.is_empty() {
+        assert!(
+            !games.is_empty(),
+            "Steam is installed but no manifests were read"
+        );
+        assert!(games.iter().all(|game| !game.title.trim().is_empty()));
+    }
+}

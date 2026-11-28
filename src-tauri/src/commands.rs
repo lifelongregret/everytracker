@@ -26,6 +26,7 @@ use crate::importers::{self, FileImportPreview, FileImportReport, ImporterInfo};
 use crate::library_import::{self, LibraryImportReport};
 use crate::metadata::{self, Http, ProviderDetails, ProviderInfo, SearchHit};
 use crate::paths::AppPaths;
+use crate::steam_auth;
 
 pub struct AppState {
     connection: Mutex<Connection>,
@@ -700,6 +701,44 @@ pub fn steam_settings(state: State<'_, AppState>) -> Result<SteamSettings> {
     Ok(SteamSettings {
         has_key,
         steam_id: steam_id.filter(|id| !id.trim().is_empty()),
+    })
+}
+
+/// Signs in through Steam and remembers the SteamID64.
+///
+/// Steam's OpenID proves who the user is; it grants no API access, so the
+/// library comes either from this machine's installation or from a stored key.
+#[tauri::command]
+pub async fn steam_sign_in(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SteamSettings> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let identity = steam_auth::sign_in(|url| {
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|error| Error::Internal(format!("could not open the browser: {error}")))
+    })
+    .await?;
+
+    state.with_connection(|connection| {
+        library_import::remember_steam_id(connection, &identity.steam_id)
+    })?;
+
+    let has_key = metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some();
+    Ok(SteamSettings {
+        has_key,
+        steam_id: Some(identity.steam_id),
+    })
+}
+
+/// Imports the Steam games installed on this machine. No key, no network.
+#[tauri::command]
+pub fn steam_local_import(state: State<'_, AppState>) -> Result<LibraryImportReport> {
+    let games = steam_auth::installed_games();
+    state.with_connection(|connection| {
+        library_import::import_local_steam(connection, &state.paths, games)
     })
 }
 

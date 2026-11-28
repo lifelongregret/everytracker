@@ -55,6 +55,8 @@ const { apiMock } = vi.hoisted(() => {
       importerPreview: command(),
       importerCommit: command(),
       steamSettings: command(),
+      steamSignIn: command(),
+      steamLocalImport: command(),
       steamLibraryImport: command(),
       gogLibraryImport: command(),
       emptyTrash: command(),
@@ -170,7 +172,7 @@ describe("app shell", () => {
     expect(await screen.findByText(/1 kept/)).toBeInTheDocument();
   });
 
-  it("imports a Steam library with the id and key typed into settings", async () => {
+  it("signs in through Steam instead of asking for an id", async () => {
     apiMock.appStatus.mockResolvedValue(appStatus);
     apiMock.listEntries.mockResolvedValue([]);
     apiMock.listTags.mockResolvedValue([]);
@@ -179,10 +181,31 @@ describe("app shell", () => {
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
     apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
-    apiMock.steamLibraryImport.mockResolvedValue({
-      source: "Steam",
-      added: 214,
-      skipped: 12,
+    apiMock.steamSignIn.mockResolvedValue({ hasKey: false, steamId: "76561198000000000" });
+
+    await renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sign in with Steam" }));
+
+    expect(apiMock.steamSignIn).toHaveBeenCalled();
+    expect(await screen.findByText(/signed in · 76561198000000000/)).toBeInTheDocument();
+    // No SteamID field to fill in any more.
+    expect(screen.queryByLabelText("SteamID64")).not.toBeInTheDocument();
+  });
+
+  it("imports the games installed on this machine without a key", async () => {
+    apiMock.appStatus.mockResolvedValue(appStatus);
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([]);
+    apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({ hasKey: false, steamId: null });
+    apiMock.steamLocalImport.mockResolvedValue({
+      source: "Steam (installed)",
+      added: 37,
+      skipped: 3,
       failed: 0,
       covers: 0,
       errors: [],
@@ -190,17 +213,12 @@ describe("app shell", () => {
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Import installed games" }));
 
-    await userEvent.type(await screen.findByLabelText("SteamID64"), "76561198000000000");
-    await userEvent.type(screen.getByLabelText("Steam Web API key"), "ABCDEF0123456789");
-    await userEvent.click(screen.getByRole("button", { name: /import steam library/i }));
-
-    expect(apiMock.steamLibraryImport).toHaveBeenCalledWith(
-      "ABCDEF0123456789",
-      "76561198000000000",
-      false,
-    );
-    expect(await screen.findByText(/Steam: 214 added · 12 already here · 0 failed/)).toBeInTheDocument();
+    expect(apiMock.steamLocalImport).toHaveBeenCalled();
+    expect(
+      await screen.findByText(/Steam \(installed\): 37 added · 3 already here · 0 failed/),
+    ).toBeInTheDocument();
   });
 
   it("reports what an import did", async () => {

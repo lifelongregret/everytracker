@@ -8,6 +8,30 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-28
+
+### Changed
+
+- **Steam sign-in replaces the SteamID field.** "Sign in with Steam" opens Steam's OpenID page in
+  the browser and comes back with the account's SteamID64, verified server-to-server. Nothing is
+  typed and no id is stored by hand.
+- **The API key is no longer the main path.** "Import installed games" reads the Steam installation
+  on this machine — `appmanifest_*.acf` across every library folder, plus play time from
+  `localconfig.vdf` — with no key and no network. Runtimes such as Proton and the Steam Linux
+  Runtimes are excluded. The full owned-games list still needs Steam's publisher key (OpenID grants
+  no API access), so it now lives in a collapsed "Full library" section instead of the main flow.
+
+### Added
+
+- OpenID 2.0 sign-in with a loopback listener on a random port, a 5 minute timeout, and
+  `check_authentication` against Steam before the identity is trusted.
+
+### Notes
+
+- Verified against this machine's installation: 3 games and their play time were read correctly.
+
+## [1.2.0] - 2026-11-28
+
 ## [1.2.0] - 2026-11-28
 
 ### Added

@@ -856,7 +856,7 @@ function StoreLibrariesSection({
   const [key, setKey] = useState("");
   const [steamId, setSteamId] = useState("");
   const [fetchCovers, setFetchCovers] = useState(false);
-  const [busy, setBusy] = useState<"steam" | "gog" | null>(null);
+  const [busy, setBusy] = useState<"steam" | "local" | "signin" | "gog" | null>(null);
   const [report, setReport] = useState<LibraryImportReport | null>(null);
 
   useEffect(() => {
@@ -869,13 +869,43 @@ function StoreLibrariesSection({
       .catch(() => setSteam(null));
   }, []);
 
+  async function signIn() {
+    setBusy("signin");
+    setReport(null);
+    try {
+      const signed = await api.steamSignIn();
+      setSteam(signed);
+      setSteamId(signed.steamId ?? "");
+      onNotice("Signed in to Steam");
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importLocal() {
+    setBusy("local");
+    setReport(null);
+    try {
+      const result = await api.steamLocalImport();
+      setReport(result);
+      onNotice(`${result.added} installed games imported`);
+      onChanged();
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function importSteam() {
     setBusy("steam");
     setReport(null);
     try {
       const result = await api.steamLibraryImport(
         key.trim() === "" ? null : key.trim(),
-        steamId.trim(),
+        (steam?.steamId ?? steamId).trim(),
         fetchCovers,
       );
       setReport(result);
@@ -917,41 +947,56 @@ function StoreLibrariesSection({
       <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/40 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-ink-100">Steam</span>
-          <span className="ml-auto text-xs text-ink-500">
-            {steam?.hasKey ? "API key stored" : "API key needed"}
-          </span>
+          {steam?.steamId ? (
+            <span className="text-xs text-ok">signed in · {steam.steamId}</span>
+          ) : (
+            <span className="text-xs text-ink-500">not signed in</span>
+          )}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="flex min-w-40 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
-            SteamID64
-            <input
-              aria-label="SteamID64"
-              value={steamId}
-              onChange={(event) => setSteamId(event.target.value)}
-              placeholder="7656119…"
-              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
-            />
-          </label>
-          <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
-            Web API key
-            <input
-              aria-label="Steam Web API key"
-              type="password"
-              value={key}
-              onChange={(event) => setKey(event.target.value)}
-              placeholder={steam?.hasKey ? "Replace the stored key…" : "32 hex characters"}
-              className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
-            />
-          </label>
-          <Button onClick={() => void importSteam()} disabled={busy !== null || steamId.trim() === ""}>
-            {busy === "steam" ? "Importing…" : "Import Steam library"}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button onClick={() => void signIn()} disabled={busy !== null}>
+            {busy === "signin" ? "Waiting for the browser…" : "Sign in with Steam"}
+          </Button>
+          <Button onClick={() => void importLocal()} disabled={busy !== null}>
+            {busy === "local" ? "Importing…" : "Import installed games"}
           </Button>
         </div>
+
         <p className="mt-1.5 text-[11px] text-ink-500">
-          A key is free at steamcommunity.com/dev/apikey, and the SteamID64 is in your profile URL.
-          The profile's game details must be public.
+          Signing in confirms your SteamID in the browser, so it never has to be typed. Importing
+          installed games reads what Steam already knows on this machine — no key, no network.
         </p>
+
+        <details className="mt-2">
+          <summary className="cursor-pointer text-[11px] text-ink-500 hover:text-ink-300">
+            Full library from Steam (needs a free Web API key)
+          </summary>
+          <p className="mt-1 text-[11px] text-ink-500">
+            Steam's owned-games endpoint requires a publisher key — OpenID grants no API access, so
+            this is the only way to see games that are not installed here. A key is free at
+            steamcommunity.com/dev/apikey, and the profile's game details must be public.
+          </p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="flex min-w-56 flex-1 flex-col gap-1 text-[11px] uppercase tracking-wide text-ink-500">
+              Web API key
+              <input
+                aria-label="Steam Web API key"
+                type="password"
+                value={key}
+                onChange={(event) => setKey(event.target.value)}
+                placeholder={steam?.hasKey ? "Replace the stored key…" : "32 hex characters"}
+                className={`${inputClass} h-9 py-1.5 font-mono text-xs`}
+              />
+            </label>
+            <Button
+              onClick={() => void importSteam()}
+              disabled={busy !== null || !steam?.steamId}
+            >
+              {busy === "steam" ? "Importing…" : "Import full library"}
+            </Button>
+          </div>
+        </details>
       </div>
 
       <div className="mt-2 rounded-md border border-surface-700 bg-surface-800/40 p-3">

@@ -358,6 +358,41 @@ pub fn import_gog(
     )
 }
 
+/// Imports the games installed on this machine, with no key and no network.
+pub fn import_local_steam(
+    conn: &Connection,
+    paths: &AppPaths,
+    games: Vec<crate::steam_auth::LocalSteamGame>,
+) -> Result<LibraryImportReport> {
+    if games.is_empty() {
+        return Err(Error::Validation(
+            "No Steam games were found on this machine. If Steam lives elsewhere, sign in and use              the full library instead."
+                .into(),
+        ));
+    }
+
+    let store_games = games
+        .into_iter()
+        .map(|game| StoreGame {
+            title: game.title,
+            external_id: game.app_id,
+            source: "steam",
+            played_minutes: Some(game.playtime_minutes),
+            cover_url: None,
+        })
+        .collect();
+
+    // No HTTP client: the local scan has no artwork to fetch.
+    write_games(
+        conn,
+        paths,
+        None,
+        store_games,
+        false,
+        LibraryImportReport::new("Steam (installed)"),
+    )
+}
+
 pub fn remember_steam_id(conn: &Connection, steam_id: &str) -> Result<()> {
     settings::set(conn, STEAM_ID_KEY, steam_id.trim())
 }

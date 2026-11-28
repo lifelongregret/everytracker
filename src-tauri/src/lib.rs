@@ -17,6 +17,7 @@ pub mod importers;
 pub mod library_import;
 pub mod metadata;
 pub mod paths;
+pub mod steam_auth;
 pub mod timeutil;
 
 use tauri::Manager;
@@ -131,6 +132,8 @@ pub fn run() {
             commands::steam_library_import,
             commands::gog_library_import,
             commands::steam_settings,
+            commands::steam_sign_in,
+            commands::steam_local_import,
         ]);
 
     if let Err(error) = builder.run(tauri::generate_context!()) {
