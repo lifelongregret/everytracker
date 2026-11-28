@@ -6,7 +6,7 @@ authors = ["lifelongregret"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/lifelongregret/everytracker"
-rust-version = "1.85"
+rust-version = "1.90"
 
 [lib]
 # The `_lib` suffix keeps the lib name distinct from the bin name (required on Windows).

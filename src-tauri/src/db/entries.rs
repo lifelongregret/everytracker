@@ -191,10 +191,10 @@ pub fn update(conn: &Connection, id: i64, patch: &EntryPatch) -> Result<Entry> {
     if let Some(value) = total_units {
         validate_non_negative(value, "total units")?;
     }
-    if let Some(value) = runtime_minutes {
-        if value < 0 {
-            return Err(Error::Validation("runtime cannot be negative".into()));
-        }
+    if let Some(value) = runtime_minutes
+        && value < 0
+    {
+        return Err(Error::Validation("runtime cannot be negative".into()));
     }
     if let Some(value) = &started_on {
         validate_local_date(value)?;

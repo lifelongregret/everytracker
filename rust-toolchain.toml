@@ -1,0 +1,5 @@
+# EveryTracker builds with the stable channel. The MSRV (1.90) is declared in
+# src-tauri/Cargo.toml so Cargo can pick dependency versions that still compile.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
