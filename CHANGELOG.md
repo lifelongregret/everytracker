@@ -8,6 +8,34 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-28
+
+Every table in the schema now has a repository, so v0.0.3 only has to expose them over IPC.
+No UI yet: the scaffolding screen is unchanged.
+
+### Added
+
+- **Tags.** Attach and detach by name, case-insensitive so "Sci-Fi" and "sci-fi" are one tag;
+  replace the whole set in one transaction; list tags with live-entry counts for the filter
+  dropdown. Removing the last use keeps the tag, and deleting an entry keeps its tags for restore.
+- **Credits.** Role plus name, order preserved by position; the whole list is replaced in one
+  transaction, and an invalid entry aborts the whole write instead of half-applying it.
+- **Provider links.** `(source, external_id)` is unique across the library. `link` is idempotent for
+  the same entry, returns `conflict` when another entry owns it, and `find_entry` is the
+  deduplication primitive imports will use.
+- **Seasons and episodes.** Adding a season creates its placeholder episodes; episodes can be
+  appended; a bare watched flag per episode; ticking the last one flips the season to watched and
+  unticking reopens it. `dropped` on a season is the manual override the counts cannot undo.
+  The show's own status is rolled up in the same transaction: any season dropped → dropped, every
+  season watched → watched, otherwise not watched.
+- Season and episode contracts pinned from both Rust and TypeScript (`contract/season-keys.json`,
+  `contract/episode-keys.json`).
+- Editing a show's status directly is now rejected: it follows its seasons.
+
+### Changed
+
+- 65 Rust tests and 13 frontend tests.
+
 ## [0.0.1] - 2026-11-28
 
 First commit. Nothing is usable as a tracker yet; this milestone proves the foundations.

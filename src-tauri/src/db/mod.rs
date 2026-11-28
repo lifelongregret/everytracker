@@ -1,9 +1,13 @@
 //! Database access. Nothing in this module depends on Tauri, so all of it is
 //! testable against an in-memory SQLite database.
 
+pub mod credits;
 pub mod entries;
+pub mod external_ids;
 pub mod migrations;
 pub mod models;
+pub mod shows;
+pub mod tags;
 
 use std::path::Path;
 use std::time::Duration;

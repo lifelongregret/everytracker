@@ -440,6 +440,40 @@ fn progress_ratio_is_derived_from_total_units() {
 }
 
 #[test]
+fn a_shows_status_is_derived_from_its_seasons() {
+    let conn = fresh();
+    let mut anime = entry(MediaType::Show, "Frieren");
+    anime.category = Some(ShowCategory::Anime);
+    let created = entries::create(&conn, &anime).unwrap();
+
+    // The initial status is set at creation time...
+    assert_eq!(created.status, "not_watched");
+
+    // ... but afterwards it belongs to the season rollup.
+    let rejected = entries::update(
+        &conn,
+        created.id,
+        &EntryPatch {
+            status: Some("watched".into()),
+            ..EntryPatch::default()
+        },
+    );
+    assert!(matches!(rejected, Err(Error::Validation(_))));
+
+    // Editing other fields is still fine.
+    let renamed = entries::update(
+        &conn,
+        created.id,
+        &EntryPatch {
+            title: Some("Sousou no Frieren".into()),
+            ..EntryPatch::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(renamed.title, "Sousou no Frieren");
+}
+
+#[test]
 fn deleting_an_entry_cascades_to_seasons_and_episodes() {
     let conn = fresh();
     let mut show = entry(MediaType::Show, "Severance");

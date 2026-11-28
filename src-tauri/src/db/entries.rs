@@ -9,9 +9,9 @@ use rusqlite::{Connection, Row, named_params, params};
 use serde::Serialize;
 
 use super::models::{
-    Entry, EntryFilter, EntryPatch, MAX_TEXT_LEN, NewEntry, ShowCategory, sort_title_for,
-    validate_category, validate_local_date, validate_progress_unit, validate_rating,
-    validate_status, validate_title, validate_year,
+    Entry, EntryFilter, EntryPatch, MAX_TEXT_LEN, MediaType, NewEntry, ShowCategory,
+    sort_title_for, validate_category, validate_local_date, validate_progress_unit,
+    validate_rating, validate_status, validate_title, validate_year,
 };
 use crate::error::{Error, Result};
 use crate::timeutil;
@@ -158,6 +158,11 @@ pub fn update(conn: &Connection, id: i64, patch: &EntryPatch) -> Result<Entry> {
         .status
         .clone()
         .unwrap_or_else(|| current.status.clone());
+    if patch.status.is_some() && current.media_type == MediaType::Show {
+        return Err(Error::Validation(
+            "a show's status follows its seasons; change the seasons instead".into(),
+        ));
+    }
     validate_status(current.media_type, &status)?;
 
     let category = resolved(&patch.category, current.category);

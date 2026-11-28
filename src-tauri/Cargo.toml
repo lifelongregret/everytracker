@@ -1,6 +1,6 @@
 [package]
 name = "everytracker"
-version = "0.0.1"
+version = "0.0.2"
 description = "A local-first personal media tracker for games, books, movies and shows"
 authors = ["lifelongregret"]
 edition = "2024"

@@ -24,6 +24,9 @@ pub enum Error {
     #[error("entry {0} was not found")]
     NotFound(i64),
 
+    #[error("{0}")]
+    Conflict(String),
+
     #[error(
         "this library was created by a newer version (schema {found}, this build supports {supported})"
     )]
@@ -44,6 +47,7 @@ impl Error {
             Error::Io(_) => "io",
             Error::Validation(_) => "validation",
             Error::NotFound(_) => "not_found",
+            Error::Conflict(_) => "conflict",
             Error::SchemaTooNew { .. } => "schema_too_new",
             Error::Internal(_) => "internal",
         }

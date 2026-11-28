@@ -69,6 +69,56 @@ export interface Entry {
   progressRatio: number | null;
 }
 
+/** A show's season, with counts derived by the database. */
+export interface Season {
+  id: number;
+  entryId: number;
+  number: number;
+  title: string | null;
+  status: "not_watched" | "watched" | "dropped";
+  episodeCount: number;
+  watchedCount: number;
+}
+
+/** An episode is a bare watched flag: it deliberately has no dates. */
+export interface Episode {
+  id: number;
+  seasonId: number;
+  number: number;
+  title: string | null;
+  airDate: string | null;
+  watched: boolean;
+}
+
+export interface Tag {
+  id: number;
+  name: string;
+}
+
+/** A tag plus how many live entries carry it, for the filter dropdown. */
+export interface TagCount {
+  name: string;
+  entryCount: number;
+}
+
+export interface Credit {
+  id: number;
+  role: string;
+  name: string;
+  position: number;
+}
+
+export interface NewCredit {
+  role: string;
+  name: string;
+}
+
+/** A provider identity such as `tmdb/95396`. Unique across the library. */
+export interface ExternalId {
+  source: string;
+  externalId: string;
+}
+
 export type EntrySort = "title" | "rating" | "created" | "finished";
 
 export interface EntryFilter {
