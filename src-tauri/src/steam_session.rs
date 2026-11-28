@@ -172,7 +172,11 @@ pub fn names_for_ids(ids: &[i64], cache: &Path) -> Result<HashMap<i64, String>> 
         return Ok(names);
     }
 
-    const WORKERS: usize = 4;
+    const WORKERS: usize = 3;
+    // Long enough for a few thousand games, short enough that a stalled network
+    // cannot hold the import open forever.
+    let deadline = std::time::Instant::now() + Duration::from_secs(240);
+
     let queue = std::sync::Arc::new(std::sync::Mutex::new(missing));
     let results = std::sync::Arc::new(std::sync::Mutex::new(HashMap::<i64, String>::new()));
 
@@ -186,7 +190,10 @@ pub fn names_for_ids(ids: &[i64], cache: &Path) -> Result<HashMap<i64, String>> 
                 return;
             };
 
-            while let Some(id) = queue.lock().ok().and_then(|mut q| q.pop()) {
+            while std::time::Instant::now() < deadline {
+                let Some(id) = queue.lock().ok().and_then(|mut q| q.pop()) else {
+                    break;
+                };
                 // Politeness: a handful of requests per second total.
                 std::thread::sleep(Duration::from_millis(120));
 

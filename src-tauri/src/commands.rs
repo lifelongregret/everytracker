@@ -814,6 +814,22 @@ pub async fn steam_web_sign_in(
     .build()
     .map_err(|error| Error::Internal(format!("could not open the sign-in window: {error}")))?;
 
+    // Polling must stop the moment the window goes away: asking a destroyed
+    // webview for its cookies panics inside the runtime (a channel with no
+    // receiver), and a panic aborts the process.
+    let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    window.on_window_event({
+        let alive = std::sync::Arc::clone(&alive);
+        move |event| {
+            if matches!(
+                event,
+                tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
+            ) {
+                alive.store(false, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+    });
+
     let handle = window.clone();
     let captured = tauri::async_runtime::spawn_blocking(move || {
         let deadline = std::time::Instant::now() + steam_session::SIGN_IN_TIMEOUT;
@@ -821,6 +837,10 @@ pub async fn steam_web_sign_in(
 
         while std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(1500));
+
+            if !alive.load(std::sync::atomic::Ordering::SeqCst) {
+                break;
+            }
 
             // Both scopes: the store sets the login cookie, the community site
             // needs its own copy for the XML export.
@@ -874,8 +894,7 @@ pub async fn steam_web_sign_in(
                 tracing::debug!(cookies = jar.len(), "steam sign-in: no login cookie yet");
             }
 
-            // Closing the window is how a user cancels.
-            if handle.cookies().is_err() {
+            if !alive.load(std::sync::atomic::Ordering::SeqCst) {
                 break;
             }
         }
@@ -969,56 +988,71 @@ pub async fn steam_web_sign_out(
 /// is not reachable from a sign-in alone. The fallback is honest about it in the
 /// report's source name.
 #[tauri::command]
-pub fn steam_import(
-    state: State<'_, AppState>,
+pub async fn steam_import(
+    app: tauri::AppHandle,
     key: Option<String>,
 ) -> Result<LibraryImportReport> {
-    if let Some(key) = key
-        .map(|key| key.trim().to_string())
-        .filter(|key| !key.is_empty())
-    {
-        metadata::set_key(library_import::STEAM_KEY_NAME, &key)?;
-    }
+    // A whole library is hundreds of HTTP requests and hundreds of inserts. On a
+    // synchronous command that runs on the main thread, which freezes the window
+    // and can take the process down with it.
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
 
-    let steam_id = state.with_connection(library_import::remembered_steam_id)?;
+        let state = app.state::<AppState>();
 
-    state.with_connection(|connection| {
-        // A signed-in web session is the keyless route and covers the whole
-        // account, so it wins over everything else.
-        if let Some(cookie) = steam_session::load_session()? {
-            let cache = state.paths.data_dir().join("steam_applist.json");
-            let (games, persona) =
-                steam_session::owned_games(http()?, &cookie, steam_id.as_deref(), &cache)?;
-
-            // The account's display name, so two accounts are tellable apart.
-            library_import::remember_steam_persona(connection, persona.as_deref())?;
-
-            return library_import::write_store_games(
-                connection,
-                &state.paths,
-                Some(http()?),
-                games,
-                true,
-                library_import::LibraryImportReport::new("Steam"),
-            );
+        if let Some(key) = key
+            .map(|key| key.trim().to_string())
+            .filter(|key| !key.is_empty())
+        {
+            metadata::set_key(library_import::STEAM_KEY_NAME, &key)?;
         }
 
-        if let (Some(api_key), Some(steam_id)) = (
-            metadata::get_key(library_import::STEAM_KEY_NAME)?,
-            steam_id.filter(|id| !id.trim().is_empty()),
-        ) {
-            return library_import::import_steam(
+        let steam_id = state.with_connection(library_import::remembered_steam_id)?;
+
+        state.with_connection(|connection| {
+            // A signed-in web session is the keyless route and covers the whole
+            // account, so it wins over everything else.
+            if let Some(cookie) = steam_session::load_session()? {
+                let cache = state.paths.data_dir().join("steam_applist.json");
+                let (games, persona) =
+                    steam_session::owned_games(http()?, &cookie, steam_id.as_deref(), &cache)?;
+
+                // The account's display name, so two accounts are tellable apart.
+                library_import::remember_steam_persona(connection, persona.as_deref())?;
+
+                return library_import::write_store_games(
+                    connection,
+                    &state.paths,
+                    Some(http()?),
+                    games,
+                    true,
+                    library_import::LibraryImportReport::new("Steam"),
+                );
+            }
+
+            if let (Some(api_key), Some(steam_id)) = (
+                metadata::get_key(library_import::STEAM_KEY_NAME)?,
+                steam_id.filter(|id| !id.trim().is_empty()),
+            ) {
+                return library_import::import_steam(
+                    connection,
+                    &state.paths,
+                    http()?,
+                    &api_key,
+                    &steam_id,
+                    true,
+                );
+            }
+
+            library_import::import_local_steam(
                 connection,
                 &state.paths,
-                http()?,
-                &api_key,
-                &steam_id,
-                true,
-            );
-        }
-
-        library_import::import_local_steam(connection, &state.paths, steam_auth::installed_games())
+                steam_auth::installed_games(),
+            )
+        })
     })
+    .await
+    .map_err(|error| Error::Internal(format!("the import stopped: {error}")))?
 }
 
 fn stamp_for_name() -> String {

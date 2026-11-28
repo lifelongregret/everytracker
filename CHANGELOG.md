@@ -8,6 +8,35 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.8] - 2026-11-29
+
+### Fixed
+
+- **Crash after closing the Steam sign-in window.** The crash file named it exactly: polling a
+  destroyed webview for its cookies panics inside Tauri's runtime (`RecvError` from an
+  `unwrap`), and a panic aborts the process. The poll now stops the moment the window is closed
+  (`CloseRequested` / `Destroyed`), so no cookie is ever asked of a window that is gone.
+
+### Notes
+
+- This was not the import itself: the import does not touch webviews. The abandoned sign-in poll was
+  simply still running when the import was pressed.
+
+## [1.7.7] - 2026-11-29
+
+## [1.7.7] - 2026-11-29
+
+### Fixed
+
+- **The app died importing a large Steam library.** The import was a synchronous command, so the
+  whole run — hundreds of HTTP requests and hundreds of inserts — happened on the main thread, which
+  freezes the window and can take the process down. It now runs on a blocking thread, like every
+  other long job.
+- Name fetching is gentler: three workers instead of four, and a four minute ceiling so a slow
+  network cannot hold the import open indefinitely.
+
+## [1.7.6] - 2026-11-29
+
 ## [1.7.6] - 2026-11-29
 
 ### Fixed
