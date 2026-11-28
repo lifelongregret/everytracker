@@ -5,6 +5,10 @@ you got, and how good they were.
 
 No account, no sync, no telemetry. Your library is a single SQLite file on your own disk.
 
+> [!CAUTION]
+> **Pull requests are not accepted and nobody but the author can push to this repository.**
+> Changes are welcome as a **fork**, and bugs or ideas as an **issue** — not as a pull request.
+
 > **Status: v0.0.x — early development.** The shell, the database schema and the IPC layer are in
 > place. The library UI, tier list and metadata lookup arrive in later milestones. See
 > [CHANGELOG.md](CHANGELOG.md).
@@ -75,12 +79,6 @@ contract/             JSON fixtures that pin the Rust <-> TypeScript contract
 
 All provider fetching will happen in Rust, never in the webview: it keeps API keys out of the
 JavaScript bundle and sidesteps CORS.
-
-## Contributing
-
-Pull requests are **not** accepted — `main` is the author's history. Fork the repository if you
-want to change something, or open an issue for a bug or a feature. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

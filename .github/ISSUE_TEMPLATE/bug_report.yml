@@ -72,5 +72,5 @@ body:
       options:
         - label: I searched existing issues for this problem.
           required: true
-        - label: This is not a security vulnerability (those go through SECURITY.md).
+        - label: This is not a security vulnerability (report those privately from the Security advisories link).
           required: true

@@ -6,6 +6,11 @@
 [advisories]
 version = 2
 yanked = "deny"
+# Known accepted advisory, left unignored because cargo-deny does not flag it:
+#   glib < 0.20 — unsoundness in VariantStrIter (GHSA-wrw7-89jp-8q8g). No patched
+#   release exists; Tauri's Linux stack pins gtk-rs 0.18. EveryTracker never calls
+#   glib directly, so exposure is limited to the webview runtime. Revisit when
+#   Tauri moves to a newer gtk-rs.
 
 [licenses]
 version = 2
