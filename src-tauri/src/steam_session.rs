@@ -22,6 +22,23 @@ pub const SESSION_KEY: &str = "steam-session";
 pub const SIGN_IN_URL: &str = "https://store.steampowered.com/login/";
 
 /// Cookies worth keeping: everything scoped to Steam's own domains.
+/// `steamLoginSecure` is `<steamid>%7C<token>`, so the account id rides along.
+pub fn steam_id_from_session(header: &str) -> Option<String> {
+    let value = header
+        .split(';')
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, _)| *name == "steamLoginSecure")
+        .map(|(_, value)| value)?;
+
+    let decoded = urlencoding::decode(value).ok()?.into_owned();
+    let id: String = decoded
+        .chars()
+        .take_while(|character| character.is_ascii_digit())
+        .collect();
+
+    (id.len() >= 16).then_some(id)
+}
+
 pub fn session_header(cookies: &[(String, String, String)]) -> Option<String> {
     let mut wanted = Vec::new();
     let mut logged_in = false;
@@ -60,36 +77,49 @@ pub fn clear_session() -> Result<()> {
 
 // ------------------------------------------------------------- the library
 
-fn http_client() -> Result<reqwest::blocking::Client> {
-    crate::metadata::http::blocking_client()
-}
-
+/// Fetches one URL with the session cookie.
+///
+/// Everything — building the client, using it, dropping it — happens on one
+/// plain thread. `reqwest::blocking` owns a runtime, and dropping it inside an
+/// async context aborts the process, so the client must never escape to the
+/// caller's thread.
 fn get_text(url: &str, cookie: &str) -> Result<String> {
-    let client = http_client()?;
-    let response = client
-        .get(url)
-        .header("Cookie", cookie)
-        .header("Accept", "application/json, text/xml;q=0.9, */*;q=0.8")
-        .send()
-        .map_err(|error| Error::Internal(format!("could not reach Steam: {error}")))?;
+    let url = url.to_string();
+    let cookie = cookie.to_string();
 
-    let status = response.status();
-    let body = response
-        .text()
-        .map_err(|error| Error::Internal(format!("could not read Steam's answer: {error}")))?;
+    std::thread::spawn(move || {
+        let client = crate::metadata::http::blocking_client_with(false)?;
+        let response = client
+            .get(&url)
+            .header("Cookie", cookie)
+            .header("Accept", "application/json, text/xml;q=0.9, */*;q=0.8")
+            .header("Referer", "https://store.steampowered.com/")
+            .send()
+            .map_err(|error| Error::Internal(format!("could not reach Steam: {error}")))?;
 
-    if status.as_u16() == 401 || status.as_u16() == 403 {
-        return Err(Error::Validation(
-            "Steam did not accept the session. Sign in again.".into(),
-        ));
-    }
-    if !status.is_success() {
-        return Err(Error::Internal(format!(
-            "Steam answered {status} for {url}"
-        )));
-    }
+        let status = response.status();
+        let body = response
+            .text()
+            .map_err(|error| Error::Internal(format!("could not read Steam's answer: {error}")))?;
 
-    Ok(body)
+        // Steam answers an unauthenticated request with a redirect to its login
+        // page. Following it would hand back HTML that looks like a success, so
+        // a 3xx is treated as "the session is not valid".
+        if status.is_redirection() || status.as_u16() == 401 || status.as_u16() == 403 {
+            return Err(Error::Validation(
+                "Steam did not accept the session. Sign in again.".into(),
+            ));
+        }
+        if !status.is_success() {
+            return Err(Error::Internal(format!(
+                "Steam answered {status} for {url}"
+            )));
+        }
+
+        Ok(body)
+    })
+    .join()
+    .map_err(|_| Error::Internal("the Steam request failed".into()))?
 }
 
 /// The owned-games list, as the store's own frontend fetches it.
@@ -195,13 +225,23 @@ pub fn games_from_ids(http: &dyn Http, cache: &Path, ids: &[i64]) -> Result<Vec<
     Ok(games)
 }
 
+/// What the XML export tells us beyond the games themselves.
+#[derive(Debug, Default)]
+pub struct XmlGames {
+    pub persona: Option<String>,
+    pub steam_id: Option<String>,
+    pub games: Vec<StoreGame>,
+}
+
 /// Names and play time from the community XML export, which is far richer than
 /// a list of ids but only answers for a signed-in session.
-pub fn games_from_xml(body: &str) -> Vec<StoreGame> {
+pub fn games_from_xml(body: &str) -> XmlGames {
     let mut reader = Reader::from_str(body);
     reader.config_mut().trim_text(true);
 
     let mut games = Vec::new();
+    let mut persona: Option<String> = None;
+    let mut steam_id: Option<String> = None;
     let mut field: Option<String> = None;
     let mut app_id: Option<String> = None;
     let mut name: Option<String> = None;
@@ -221,24 +261,16 @@ pub fn games_from_xml(body: &str) -> Vec<StoreGame> {
             // Steam wraps names in CDATA, so both events carry field text.
             Ok(Event::Text(text)) => {
                 if let Some(tag) = field.clone() {
-                    assign(
-                        &tag,
-                        text.xml10_content().trim(),
-                        &mut app_id,
-                        &mut name,
-                        &mut hours,
-                    );
+                    let value = text.xml10_content().trim().to_string();
+                    remember_account(&tag, &value, &mut persona, &mut steam_id);
+                    assign(&tag, &value, &mut app_id, &mut name, &mut hours);
                 }
             }
             Ok(Event::CData(data)) => {
                 if let Some(tag) = field.clone() {
-                    assign(
-                        &tag,
-                        data.xml10_content().trim(),
-                        &mut app_id,
-                        &mut name,
-                        &mut hours,
-                    );
+                    let value = data.xml10_content().trim().to_string();
+                    remember_account(&tag, &value, &mut persona, &mut steam_id);
+                    assign(&tag, &value, &mut app_id, &mut name, &mut hours);
                 }
             }
             Ok(Event::End(element)) => {
@@ -269,7 +301,24 @@ pub fn games_from_xml(body: &str) -> Vec<StoreGame> {
         }
     }
 
-    games
+    XmlGames {
+        persona: persona.filter(|value| !value.is_empty()),
+        steam_id: steam_id.filter(|value| !value.is_empty()),
+        games,
+    }
+}
+
+fn remember_account(
+    tag: &str,
+    value: &str,
+    persona: &mut Option<String>,
+    steam_id: &mut Option<String>,
+) {
+    match tag {
+        "steamID" => *persona = Some(value.to_string()),
+        "steamID64" => *steam_id = Some(value.to_string()),
+        _ => {}
+    }
 }
 
 fn assign(
@@ -293,13 +342,13 @@ pub fn owned_games(
     cookie: &str,
     steam_id: Option<&str>,
     app_list_cache: &Path,
-) -> Result<Vec<StoreGame>> {
+) -> Result<(Vec<StoreGame>, Option<String>)> {
     if let Some(steam_id) = steam_id {
         let url = format!("https://steamcommunity.com/profiles/{steam_id}/games?tab=all&xml=1");
         if let Ok(body) = get_text(&url, cookie) {
-            let games = games_from_xml(&body);
-            if !games.is_empty() {
-                return Ok(games);
+            let parsed = games_from_xml(&body);
+            if !parsed.games.is_empty() {
+                return Ok((parsed.games, parsed.persona));
             }
         }
     }
@@ -316,7 +365,17 @@ pub fn owned_games(
         ));
     }
 
-    games_from_ids(http, app_list_cache, &ids)
+    Ok((games_from_ids(http, app_list_cache, &ids)?, None))
+}
+
+/// Fetches one small page with the session; `Ok` means Steam accepted it.
+pub fn verify_session(cookie: &str) -> Result<()> {
+    let steam_id = steam_id_from_session(cookie);
+    let url = match &steam_id {
+        Some(id) => format!("https://steamcommunity.com/profiles/{id}/games?tab=all&xml=1"),
+        None => "https://store.steampowered.com/dynamicstore/userdata/".to_string(),
+    };
+    get_text(&url, cookie).map(|_| ())
 }
 
 /// How long a sign-in window is allowed to sit there.
@@ -350,7 +409,8 @@ mod tests {
 
     #[test]
     fn reads_names_and_hours_from_the_xml_export() {
-        let games = games_from_xml(XML);
+        let parsed = games_from_xml(XML);
+        let games = parsed.games;
 
         assert_eq!(games.len(), 2);
         assert_eq!(games[0].title, "Hades");
@@ -358,6 +418,7 @@ mod tests {
         assert_eq!(games[0].played_minutes, Some(750));
         assert_eq!(games[1].title, "Dota 2");
         assert_eq!(games[1].played_minutes, Some(0));
+        assert_eq!(parsed.steam_id.as_deref(), Some("76561198000000000"));
     }
 
     #[test]
@@ -404,6 +465,19 @@ mod tests {
         assert_eq!(games[1].title, "Hades");
 
         let _ = std::fs::remove_file(&dir);
+    }
+
+    #[test]
+    fn the_session_cookie_carries_the_steam_id() {
+        let header = "steamLoginSecure=76561198000000000%7C%7Cabcdef; sessionid=xyz";
+        assert_eq!(
+            steam_id_from_session(header).as_deref(),
+            Some("76561198000000000")
+        );
+
+        assert_eq!(steam_id_from_session("sessionid=xyz"), None);
+        // Too short to be a SteamID64.
+        assert_eq!(steam_id_from_session("steamLoginSecure=123%7Ctoken"), None);
     }
 
     #[test]

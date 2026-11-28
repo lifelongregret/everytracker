@@ -23,11 +23,24 @@ pub trait Http {
 /// in a context where blocking is not allowed". A fresh `std::thread` is outside
 /// any runtime, so this is safe from every caller.
 pub fn blocking_client() -> Result<reqwest::blocking::Client> {
-    std::thread::spawn(|| {
+    blocking_client_with(true)
+}
+
+/// `follow_redirects: false` is for callers that must see a 302 themselves —
+/// Steam answers an unauthenticated request with a redirect to its login page.
+pub fn blocking_client_with(follow_redirects: bool) -> Result<reqwest::blocking::Client> {
+    std::thread::spawn(move || {
+        let policy = if follow_redirects {
+            reqwest::redirect::Policy::limited(10)
+        } else {
+            reqwest::redirect::Policy::none()
+        };
+
         reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(20))
             .connect_timeout(Duration::from_secs(10))
-            .user_agent("EveryTracker/1.5 (+https://github.com/lifelongregret/everytracker)")
+            .redirect(policy)
+            .user_agent("EveryTracker/1.7 (+https://github.com/lifelongregret/everytracker)")
             .build()
             .map_err(|error| Error::Internal(format!("could not start the HTTP client: {error}")))
     })

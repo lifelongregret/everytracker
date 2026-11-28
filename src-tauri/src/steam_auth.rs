@@ -164,8 +164,6 @@ fn verify_assertion(params: &HashMap<String, String>) -> Result<SteamIdentity> {
         .filter(|id| id.len() >= 16 && id.chars().all(|c| c.is_ascii_digit()))
         .ok_or_else(|| Error::Validation("Steam sent an identity we do not understand.".into()))?;
 
-    let client = crate::metadata::http::blocking_client()?;
-
     // `openid.mode` must appear exactly once: the id_res value is what is being
     // asked about, and the mode of the request itself is check_authentication.
     let mut form: Vec<(&str, &str)> = params
@@ -189,16 +187,24 @@ fn verify_assertion(params: &HashMap<String, String>) -> Result<SteamIdentity> {
         .collect::<Vec<_>>()
         .join("&");
 
-    let response = client
-        .post(OPENID_ENDPOINT)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body(body)
-        .send()
-        .map_err(|error| Error::Internal(format!("could not reach Steam: {error}")))?;
+    // Client, request and drop all happen on a plain thread: `reqwest::blocking`
+    // owns a runtime, and dropping that inside an async context aborts the
+    // process.
+    let body = std::thread::spawn(move || {
+        let client = crate::metadata::http::blocking_client()?;
+        let response = client
+            .post(OPENID_ENDPOINT)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body)
+            .send()
+            .map_err(|error| Error::Internal(format!("could not reach Steam: {error}")))?;
 
-    let body = response
-        .text()
-        .map_err(|error| Error::Internal(format!("could not read Steam's answer: {error}")))?;
+        response
+            .text()
+            .map_err(|error| Error::Internal(format!("could not read Steam's answer: {error}")))
+    })
+    .join()
+    .map_err(|_| Error::Internal("the Steam sign-in check failed".into()))??;
 
     if !body.contains("is_valid:true") {
         // Steam answers `is_valid:false` plus an `ns:` line; that line is the

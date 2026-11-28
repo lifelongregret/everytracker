@@ -8,6 +8,46 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-11-29
+
+### Fixed
+
+- **The runtime-drop crash came back on the import path.** Building the blocking client safely was not
+  enough: dropping it is what aborts the process inside an async context, and the Steam session
+  requests built and dropped one on the caller's thread. Client, request and drop now all happen on
+  one plain thread in both Steam modules, so no blocking client ever touches an async worker.
+
+## [1.7.2] - 2026-11-29
+
+## [1.7.2] - 2026-11-29
+
+### Fixed
+
+- **"error following redirect" on a Steam import.** Steam answers a request it does not recognise
+  with a redirect to its login page; the HTTP client followed it and surfaced reqwest's redirect
+  error. Redirects are no longer followed for these calls, so a refusal reads as what it is: the
+  session was not accepted.
+- **The session is now proven during sign-in**, not at import time: the app makes one library
+  request before saving the cookie, and refuses to store a session Steam will not answer. A failed
+  sign-in says so immediately instead of appearing to work and failing later.
+- **The SteamID is read out of the session cookie** (`steamLoginSecure` is `<id>|<token>`), so the
+  account is known — and the richer community XML can be tried first — without a separate sign-in.
+
+## [1.7.1] - 2026-11-29
+
+## [1.7.1] - 2026-11-29
+
+### Added
+
+- **Sign out of Steam.** Settings → Steam now shows "signed in as <name>" with a Sign out button.
+  It forgets the stored session cookie and account, and loads Steam's own logout page in a hidden
+  window so the next sign-in starts from the login form — which is what makes switching between
+  several Steam accounts work.
+- **The account name is shown and stored** once an import has run, so two accounts are tellable
+  apart without reading id numbers.
+
+## [1.7.0] - 2026-11-29
+
 ## [1.7.0] - 2026-11-29
 
 ### Added

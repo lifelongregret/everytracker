@@ -93,7 +93,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
@@ -113,7 +113,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
@@ -150,7 +150,7 @@ describe("app shell", () => {
     apiMock.listTags.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
 
@@ -188,16 +188,16 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
-    apiMock.steamWebSignIn.mockResolvedValue({ steamId: "76561198000000000", hasKey: false });
+    apiMock.steamWebSignIn.mockResolvedValue({ steamId: "76561198000000000", persona: "gaben", hasSession: true, hasKey: false });
 
     await renderApp();
     await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
     await userEvent.click(await screen.findByRole("button", { name: "Sign in with Steam" }));
 
     expect(apiMock.steamWebSignIn).toHaveBeenCalled();
-    expect(await screen.findByText(/signed in/)).toBeInTheDocument();
+    expect(await screen.findByText(/signed in as gaben/)).toBeInTheDocument();
     // No SteamID field to fill in any more.
     expect(screen.queryByLabelText("SteamID64")).not.toBeInTheDocument();
   });
@@ -210,7 +210,7 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
 
     await renderApp();
@@ -236,7 +236,7 @@ describe("app shell", () => {
     apiMock.listBackups.mockResolvedValue([]);
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.metadataProviders.mockResolvedValue([
       {
         id: "tmdb",
@@ -270,6 +270,40 @@ describe("app shell", () => {
     expect(screen.queryByText("Open Library")).not.toBeInTheDocument();
   });
 
+  it("signs out of Steam so another account can be used", async () => {
+    apiMock.appStatus.mockResolvedValue(appStatus);
+    apiMock.listEntries.mockResolvedValue([]);
+    apiMock.listTags.mockResolvedValue([]);
+    apiMock.listBackups.mockResolvedValue([]);
+    apiMock.listCustomFields.mockResolvedValue([]);
+    apiMock.metadataProviders.mockResolvedValue([]);
+    apiMock.importerList.mockResolvedValue([]);
+    apiMock.steamSettings.mockResolvedValue({
+      steamId: "76561198000000000",
+      persona: "gaben",
+      hasSession: true,
+      hasKey: false,
+    });
+    apiMock.steamgriddbStatus.mockResolvedValue(false);
+    apiMock.steamWebSignOut.mockResolvedValue({
+      steamId: null,
+      persona: null,
+      hasSession: false,
+      hasKey: false,
+    });
+
+    await renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    expect(await screen.findByText(/signed in as gaben/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(apiMock.steamWebSignOut).toHaveBeenCalled();
+    expect(await screen.findByText("not signed in")).toBeInTheDocument();
+    // The account is gone, so the sign-out button is too.
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+
   it("imports a Steam library, falling back to local games without a key", async () => {
     apiMock.appStatus.mockResolvedValue(appStatus);
     apiMock.listEntries.mockResolvedValue([]);
@@ -278,7 +312,7 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.steamImport.mockResolvedValue({
       source: "Steam (installed)",
@@ -307,7 +341,7 @@ describe("app shell", () => {
     apiMock.listCustomFields.mockResolvedValue([]);
     apiMock.metadataProviders.mockResolvedValue([]);
     apiMock.importerList.mockResolvedValue([]);
-    apiMock.steamSettings.mockResolvedValue({ steamId: null, hasKey: false });
+    apiMock.steamSettings.mockResolvedValue({ steamId: null, persona: null, hasSession: false, hasKey: false });
     apiMock.steamgriddbStatus.mockResolvedValue(false);
     apiMock.suggestEntries.mockResolvedValue([]);
     apiMock.importLibrary.mockResolvedValue({

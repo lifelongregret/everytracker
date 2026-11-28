@@ -916,6 +916,21 @@ function StoreLibrariesSection({
     }
   }
 
+  async function signOut() {
+    setBusy("signin");
+    setReport(null);
+    try {
+      const signedOut = await api.steamWebSignOut();
+      setSteam(signedOut);
+      setSteamId(null);
+      onNotice("Signed out of Steam");
+    } catch (cause) {
+      onError(describeError(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function importLibrary() {
     setBusy("steam");
     setReport(null);
@@ -939,8 +954,12 @@ function StoreLibrariesSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-sm text-ink-100">Steam</span>
-            {steam?.steamId ? (
-              <span className="text-xs text-ok">signed in</span>
+            {steam?.hasSession ? (
+              <span className="text-xs text-ok">
+                signed in as {steam.persona ?? steam.steamId ?? "your account"}
+              </span>
+            ) : steam?.steamId ? (
+              <span className="text-xs text-ink-500">account known, no session</span>
             ) : (
               <span className="text-xs text-ink-500">not signed in</span>
             )}
@@ -952,6 +971,11 @@ function StoreLibrariesSection({
             <Button onClick={() => void importLibrary()} disabled={busy !== null}>
               {busy === "steam" ? "Importing…" : "Import library"}
             </Button>
+            {(steam?.hasSession || steam?.steamId) && (
+              <Button variant="danger" onClick={() => void signOut()} disabled={busy !== null}>
+                Sign out
+              </Button>
+            )}
           </div>
         </div>
 

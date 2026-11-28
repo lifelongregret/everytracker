@@ -308,6 +308,8 @@ export interface FileImportReport {
 
 export interface SteamSettings {
   steamId: string | null;
+  persona: string | null;
+  hasSession: boolean;
   hasKey: boolean;
 }
 

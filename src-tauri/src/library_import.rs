@@ -11,6 +11,7 @@ use crate::paths::AppPaths;
 
 pub const STEAM_ID_KEY: &str = "steam_id";
 pub const STEAM_KEY_NAME: &str = "steam-web";
+pub const STEAM_PERSONA_KEY: &str = "steam_persona";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -296,6 +297,25 @@ pub fn remember_steam_id(conn: &Connection, steam_id: &str) -> Result<()> {
 
 pub fn remembered_steam_id(conn: &Connection) -> Result<Option<String>> {
     settings::get(conn, STEAM_ID_KEY)
+}
+
+/// The display name of the signed-in account, so several accounts are tellable
+/// apart.
+pub fn remember_steam_persona(conn: &Connection, persona: Option<&str>) -> Result<()> {
+    match persona.map(str::trim).filter(|name| !name.is_empty()) {
+        Some(name) => settings::set(conn, STEAM_PERSONA_KEY, name),
+        None => settings::remove(conn, STEAM_PERSONA_KEY),
+    }
+}
+
+pub fn remembered_steam_persona(conn: &Connection) -> Result<Option<String>> {
+    settings::get(conn, STEAM_PERSONA_KEY)
+}
+
+/// Forgets every trace of the account this app knew about.
+pub fn forget_steam_account(conn: &Connection) -> Result<()> {
+    settings::remove(conn, STEAM_ID_KEY)?;
+    settings::remove(conn, STEAM_PERSONA_KEY)
 }
 
 #[cfg(test)]

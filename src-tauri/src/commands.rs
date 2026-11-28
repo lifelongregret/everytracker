@@ -733,14 +733,20 @@ async fn pick_open(
 #[serde(rename_all = "camelCase")]
 pub struct SteamSettings {
     pub steam_id: Option<String>,
+    pub persona: Option<String>,
+    pub has_session: bool,
     pub has_key: bool,
 }
 
 #[tauri::command]
 pub fn steam_settings(state: State<'_, AppState>) -> Result<SteamSettings> {
     let steam_id = state.with_connection(library_import::remembered_steam_id)?;
+    let persona = state.with_connection(library_import::remembered_steam_persona)?;
+
     Ok(SteamSettings {
         steam_id: steam_id.filter(|id| !id.trim().is_empty()),
+        persona: persona.filter(|name| !name.trim().is_empty()),
+        has_session: steam_session::load_session()?.is_some(),
         has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
     })
 }
@@ -769,6 +775,8 @@ pub async fn steam_sign_in(
 
     Ok(SteamSettings {
         steam_id: Some(identity.steam_id),
+        persona: None,
+        has_session: steam_session::load_session()?.is_some(),
         has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
     })
 }
@@ -854,18 +862,68 @@ pub async fn steam_web_sign_in(
         ));
     };
 
+    // Prove the session before promising anything: a cookie Steam will not accept
+    // would otherwise fail later, at import time, looking like a different bug.
+    if let Err(error) = steam_session::verify_session(&cookie) {
+        return Err(Error::Validation(format!(
+            "Steam signed you in but refused the library request ({error}). Try signing in again."
+        )));
+    }
+
     steam_session::save_session(&cookie)?;
+
+    if let Some(id) = steam_session::steam_id_from_session(&cookie) {
+        state.with_connection(|connection| library_import::remember_steam_id(connection, &id))?;
+    }
 
     Ok(SteamSettings {
         steam_id: state.with_connection(library_import::remembered_steam_id)?,
+        persona: state.with_connection(library_import::remembered_steam_persona)?,
+        has_session: true,
         has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
     })
 }
 
-/// Signs out of the stored Steam web session.
+/// Signs out of Steam: forgets the stored session, the account and the browser's
+/// own Steam login, so signing in again can be a different account.
 #[tauri::command]
-pub fn steam_web_sign_out() -> Result<()> {
-    steam_session::clear_session()
+pub async fn steam_web_sign_out(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SteamSettings> {
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+    steam_session::clear_session()?;
+    state.with_connection(library_import::forget_steam_account)?;
+
+    // Steam's own logout page is the only way to drop the webview's session
+    // cookies without wiping the whole browsing store (and our preferences
+    // with it). It runs in a hidden window for a couple of seconds.
+    const LABEL: &str = "steam-logout";
+    if let Some(existing) = app.get_webview_window(LABEL) {
+        let _ = existing.close();
+    }
+
+    if let Ok(url) = "https://store.steampowered.com/logout/".parse()
+        && let Ok(window) = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(url))
+            .visible(false)
+            .inner_size(400.0, 300.0)
+            .build()
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let _ = window.close();
+        })
+        .await
+        .ok();
+    }
+
+    Ok(SteamSettings {
+        steam_id: None,
+        persona: None,
+        has_session: false,
+        has_key: metadata::get_key(library_import::STEAM_KEY_NAME)?.is_some(),
+    })
 }
 
 /// Imports a Steam library: everything owned when a web session or a Web API key
@@ -893,7 +951,11 @@ pub fn steam_import(
         // account, so it wins over everything else.
         if let Some(cookie) = steam_session::load_session()? {
             let cache = state.paths.data_dir().join("steam_applist.json");
-            let games = steam_session::owned_games(http()?, &cookie, steam_id.as_deref(), &cache)?;
+            let (games, persona) =
+                steam_session::owned_games(http()?, &cookie, steam_id.as_deref(), &cache)?;
+
+            // The account's display name, so two accounts are tellable apart.
+            library_import::remember_steam_persona(connection, persona.as_deref())?;
 
             return library_import::write_store_games(
                 connection,
