@@ -69,10 +69,3 @@ checkout can reach hundreds of gigabytes.
 pnpm prune    # drop all but the newest build-script output (keeps builds fast)
 pnpm clean    # remove target/ entirely; the next build starts from scratch
 ```
-
-## License
-
-GPL-3.0-or-later. See [LICENSE](LICENSE).
-
-Third-party data providers are credited inside the app's Credits tab, and only when they are
-enabled. The app ships with no API keys; a key you add is stored in your operating system's keyring.
