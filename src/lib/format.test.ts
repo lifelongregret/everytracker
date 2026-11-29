@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import vector from "../../contract/grade-vector.json";
-import { formatDate, formatGrade, formatScore, formatTitleWithYear, gradeForRating } from "./format";
+import {
+  formatDate,
+  formatGrade,
+  formatScore,
+  formatTitleWithYear,
+  gradeForRating,
+} from "./format";
 
 describe("grade vector", () => {
   it("maps every rating to the agreed grade", () => {

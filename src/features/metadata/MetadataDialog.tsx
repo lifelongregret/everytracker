@@ -2,13 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, Dropdown, inputClass } from "../../components/ui";
 import { describeError } from "../../lib/errors";
 import { api } from "../../lib/ipc";
-import type {
-  Entry,
-
-  ProviderDetails,
-  ProviderInfo,
-  SearchHit,
-} from "../../lib/types";
+import type { Entry, ProviderDetails, ProviderInfo, SearchHit } from "../../lib/types";
 
 interface Props {
   entry: Entry;
@@ -76,7 +70,8 @@ export function MetadataDialog({ entry, onClose, onApplied, onError }: Props) {
         const list = await api.metadataProviders();
         const usable = list.filter(
           (provider) =>
-            provider.mediaTypes.includes(entry.mediaType) && (!provider.requiresKey || provider.hasKey),
+            provider.mediaTypes.includes(entry.mediaType) &&
+            (!provider.requiresKey || provider.hasKey),
         );
         setProviders(usable);
         setProviderId(usable[0]?.id ?? "");
@@ -114,9 +109,7 @@ export function MetadataDialog({ entry, onClose, onApplied, onError }: Props) {
       setDetails(result);
       // Only offer fields the provider actually has.
       setChosen(
-        new Set(
-          FIELDS.filter((field) => field.readable(result) !== "—").map((field) => field.key),
-        ),
+        new Set(FIELDS.filter((field) => field.readable(result) !== "—").map((field) => field.key)),
       );
     } catch (cause) {
       setProblem(describeError(cause));
@@ -153,10 +146,9 @@ export function MetadataDialog({ entry, onClose, onApplied, onError }: Props) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const urls = [
-      ...(hits ?? []).map((hit) => hit.coverUrl),
-      details?.coverUrl ?? null,
-    ].filter((url): url is string => Boolean(url) && !(url! in thumbs));
+    const urls = [...(hits ?? []).map((hit) => hit.coverUrl), details?.coverUrl ?? null].filter(
+      (url): url is string => Boolean(url) && !(url! in thumbs),
+    );
 
     if (urls.length === 0) return;
 
@@ -279,9 +271,7 @@ export function MetadataDialog({ entry, onClose, onApplied, onError }: Props) {
                       />
                     </td>
                     <td className="py-1.5 pr-3 text-ink-300">{field.label}</td>
-                    <td className="py-1.5 pr-3 text-ink-500">
-                      {currentValue(entry, field.key)}
-                    </td>
+                    <td className="py-1.5 pr-3 text-ink-500">{currentValue(entry, field.key)}</td>
                     <td className={`py-1.5 ${disabled ? "text-ink-500" : "text-ink-100"}`}>
                       {offered}
                     </td>

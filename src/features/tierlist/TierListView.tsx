@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Dropdown, GRADE_FILLS, GradeBadge, MediaIcon, ScoreBadge } from "../../components/ui";
+import {
+  Button,
+  Dropdown,
+  GRADE_FILLS,
+  GradeBadge,
+  MediaIcon,
+  ScoreBadge,
+} from "../../components/ui";
 import { coverUrl } from "../../lib/covers";
 import { formatDate, scoreColour } from "../../lib/format";
 import { api } from "../../lib/ipc";
-import {
-  CATEGORY_OPTIONS,
-  MEDIA_TYPE_OPTIONS,
-  isFinished,
-  isDropped,
-} from "../../lib/library";
+import { CATEGORY_OPTIONS, MEDIA_TYPE_OPTIONS, isFinished, isDropped } from "../../lib/library";
 import { exportFileName, svgToPngBase64 } from "../../lib/rasterise";
 import { buildTiers, sortForTiers, tierHeading } from "../../lib/tierlist";
 import type { TierMode, TierRow } from "../../lib/tierlist";
@@ -176,8 +178,7 @@ function TierRowView({
         : (scoreColour(Number(row.label)) ?? undefined);
 
   // The top of the board glows, in both modes.
-  const shining =
-    fill !== undefined && (mode === "grade" ? row.label === "S" : row.label === "10");
+  const shining = fill !== undefined && (mode === "grade" ? row.label === "S" : row.label === "10");
 
   return (
     <section className="flex gap-3">
@@ -190,9 +191,7 @@ function TierRowView({
           fill ? "border-transparent" : "border-surface-700 bg-surface-900"
         }`}
       >
-        <span
-          className={`text-lg font-bold ${fill ? "text-[#141414]" : "text-ink-500"}`}
-        >
+        <span className={`text-lg font-bold ${fill ? "text-[#141414]" : "text-ink-500"}`}>
           {row.label}
         </span>
       </div>

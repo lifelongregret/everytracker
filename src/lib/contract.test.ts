@@ -81,8 +81,10 @@ describe("IPC contract", () => {
     );
 
     for (const name of commandNames) {
-      expect(invoked.has(name), `contract/commands.json lists "${name}" but ipc.ts never calls it`)
-        .toBe(true);
+      expect(
+        invoked.has(name),
+        `contract/commands.json lists "${name}" but ipc.ts never calls it`,
+      ).toBe(true);
     }
     expect(invoked.size).toBe(commandNames.length);
   });

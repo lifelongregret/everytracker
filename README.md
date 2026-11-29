@@ -58,6 +58,18 @@ pnpm install
 pnpm tauri dev      # run with hot reload
 pnpm tauri build    # build the bundle for this platform
 ```
+
+### Disk use
+
+Build output lives in `src-tauri/target` and is not tracked. Cargo keeps every build-script output
+it has ever made for this crate, and each one holds a copy of the compiled library, so a busy
+checkout can reach hundreds of gigabytes.
+
+```bash
+pnpm prune    # drop all but the newest build-script output (keeps builds fast)
+pnpm clean    # remove target/ entirely; the next build starts from scratch
+```
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

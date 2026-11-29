@@ -107,7 +107,9 @@ describe("LibraryView", () => {
     await userEvent.click(screen.getByRole("button", { name: "List view" }));
 
     for (const column of ["Name", "Type", "Status", "Added", "Completed", "Score"]) {
-      expect(screen.getByRole("columnheader", { name: new RegExp(column, "i") })).toBeInTheDocument();
+      expect(
+        screen.getByRole("columnheader", { name: new RegExp(column, "i") }),
+      ).toBeInTheDocument();
     }
     // Dates render as `12 Mar 2026`, never raw ISO.
     expect(screen.getByText("12 Mar 2026")).toBeInTheDocument();

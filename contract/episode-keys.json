@@ -1,8 +1,1 @@
-[
-  "airDate",
-  "id",
-  "number",
-  "seasonId",
-  "title",
-  "watched"
-]
+["airDate", "id", "number", "seasonId", "title", "watched"]

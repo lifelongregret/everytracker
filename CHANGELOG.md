@@ -8,6 +8,17 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-11-29
+
+### Fixed
+
+- **A checkout could grow to hundreds of gigabytes.** Cargo never removes old build-script output
+  directories, and this crate's `OUT_DIR` holds a copy of the compiled library, so every rebuild
+  added one. `pnpm prune` now keeps the newest and deletes the rest (the README explains it);
+  `pnpm clean` removes `target/` entirely. Running it on this checkout freed 202 GB.
+
+## [1.9.1] - 2026-11-29
+
 ## [1.9.1] - 2026-11-29
 
 ### Fixed
@@ -62,7 +73,7 @@ Milestones end in a `.0` release (0.1.0, 0.2.0 …); fixes inside a milestone ar
 
 ### Notes
 
-- **Kept**: the Steam *metadata* provider (title, description, developer, genres, cover when you
+- **Kept**: the Steam _metadata_ provider (title, description, developer, genres, cover when you
   search for a game while adding it) and **SteamGridDB** cover art. Neither is account-linked. Say
   the word if those should go too.
 
@@ -504,7 +515,6 @@ Fixes for the first release.
 - The README is now: caution, screenshot, overview, install per package, build from source.
 
 ## [1.0.0] - 2026-11-28
-
 
 First release.
 

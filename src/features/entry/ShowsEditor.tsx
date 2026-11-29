@@ -32,17 +32,16 @@ export function ShowsEditor({
   const [newTitle, setNewTitle] = useState("");
   const [newEpisodes, setNewEpisodes] = useState("12");
 
-  const report = useCallback(
-    (cause: unknown) => onError(describeError(cause)),
-    [onError],
-  );
+  const report = useCallback((cause: unknown) => onError(describeError(cause)), [onError]);
 
   const load = useCallback(async () => {
     try {
       const next = await api.entrySeasons(entryId);
       setSeasons(next);
       const nextEpisodes = await Promise.all(
-        next.map((season) => api.seasonEpisodes(season.id).then((list) => [season.id, list] as const)),
+        next.map((season) =>
+          api.seasonEpisodes(season.id).then((list) => [season.id, list] as const),
+        ),
       );
       setEpisodes(Object.fromEntries(nextEpisodes));
       setNewNumber(String((next.at(-1)?.number ?? 0) + 1));
@@ -99,7 +98,10 @@ export function ShowsEditor({
         const ratio = season.episodeCount > 0 ? season.watchedCount / season.episodeCount : null;
 
         return (
-          <section key={season.id} className="rounded-lg border border-surface-700 bg-surface-800/40 p-3">
+          <section
+            key={season.id}
+            className="rounded-lg border border-surface-700 bg-surface-800/40 p-3"
+          >
             <header className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-medium text-ink-100">
                 {season.title ? season.title : `Season ${season.number}`}

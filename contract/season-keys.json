@@ -1,9 +1,1 @@
-[
-  "entryId",
-  "episodeCount",
-  "id",
-  "number",
-  "status",
-  "title",
-  "watchedCount"
-]
+["entryId", "episodeCount", "id", "number", "status", "title", "watchedCount"]

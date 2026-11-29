@@ -133,11 +133,7 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
           (field) => field.appliesTo === "*" || field.appliesTo === loaded.mediaType,
         );
         setFields(applicable);
-        setFieldValues(
-          Object.fromEntries(
-            values.map((value) => [value.key, value.value ?? ""]),
-          ),
-        );
+        setFieldValues(Object.fromEntries(values.map((value) => [value.key, value.value ?? ""])));
       } catch (cause) {
         onError(describeError(cause));
       }
@@ -269,7 +265,9 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
       wide
       title={title}
       subtitle={
-        entry ? `${MEDIA_TYPE_LABELS_SINGULAR[entry.mediaType]}${entry.category ? ` · ${entry.category}` : ""}` : undefined
+        entry
+          ? `${MEDIA_TYPE_LABELS_SINGULAR[entry.mediaType]}${entry.category ? ` · ${entry.category}` : ""}`
+          : undefined
       }
       onClose={onClose}
       footer={
@@ -295,7 +293,10 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
       }
     >
       {problem && (
-        <div role="alert" className="mb-4 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+        >
           {problem}
         </div>
       )}
@@ -442,7 +443,9 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
               <Field label="Category" hint="Anime and TV share the show type.">
                 <select
                   value={form.category}
-                  onChange={(event) => patch({ category: event.target.value as ShowCategory | "none" })}
+                  onChange={(event) =>
+                    patch({ category: event.target.value as ShowCategory | "none" })
+                  }
                   className={inputClass}
                 >
                   <option value="none">Unset</option>
@@ -470,7 +473,8 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
 
           {entry.mediaType === "show" && (
             <p className="-mt-3 text-xs text-ink-500">
-              The show's status follows its seasons: dropped if any is dropped, watched when all are.
+              The show's status follows its seasons: dropped if any is dropped, watched when all
+              are.
             </p>
           )}
 
@@ -577,13 +581,15 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
             />
           </Field>
 
-
           {fields.length > 0 && (
             <section>
               <h3 className="mb-2 text-xs text-ink-500">Your fields</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {fields.map((field) => (
-                  <Field key={field.key} label={field.unit ? `${field.label} (${field.unit})` : field.label}>
+                  <Field
+                    key={field.key}
+                    label={field.unit ? `${field.label} (${field.unit})` : field.label}
+                  >
                     {field.kind === "boolean" ? (
                       <label className="flex items-center gap-2 text-sm text-ink-300">
                         <input
@@ -618,7 +624,13 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
                     ) : (
                       <input
                         aria-label={field.label}
-                        type={field.kind === "date" ? "date" : field.kind === "number" ? "number" : "text"}
+                        type={
+                          field.kind === "date"
+                            ? "date"
+                            : field.kind === "number"
+                              ? "number"
+                              : "text"
+                        }
                         inputMode={field.kind === "number" ? "decimal" : undefined}
                         value={fieldValues[field.key] ?? ""}
                         onChange={(event) =>
@@ -633,7 +645,6 @@ export function EntryEditor({ entryId, coversDir, onClose, onSaved, onError }: P
               </div>
             </section>
           )}
-
 
           {entry.mediaType === "show" && (
             <section>

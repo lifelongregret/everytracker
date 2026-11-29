@@ -73,16 +73,31 @@ export const GRADE_FILTER_OPTIONS: Option<Grade | "none" | "any">[] = [
 export function statusOptions(mediaType: MediaType | null): Option<EntryStatus | "any">[] {
   const any: Option<EntryStatus | "any"> = { value: "any", label: "Any status" };
   if (mediaType === "game") {
-    return [any, ...(["not_played", "played", "finished", "dropped"] as EntryStatus[])
-      .map((value) => ({ value, label: statusLabel(value) }))];
+    return [
+      any,
+      ...(["not_played", "played", "finished", "dropped"] as EntryStatus[]).map((value) => ({
+        value,
+        label: statusLabel(value),
+      })),
+    ];
   }
   if (mediaType === "book") {
-    return [any, ...(["not_read", "read", "finished", "dropped"] as EntryStatus[])
-      .map((value) => ({ value, label: statusLabel(value) }))];
+    return [
+      any,
+      ...(["not_read", "read", "finished", "dropped"] as EntryStatus[]).map((value) => ({
+        value,
+        label: statusLabel(value),
+      })),
+    ];
   }
   // Movies and shows share the watched vocabulary.
-  return [any, ...(["not_watched", "watched", "dropped"] as EntryStatus[])
-    .map((value) => ({ value, label: statusLabel(value) }))];
+  return [
+    any,
+    ...(["not_watched", "watched", "dropped"] as EntryStatus[]).map((value) => ({
+      value,
+      label: statusLabel(value),
+    })),
+  ];
 }
 
 /** A media item is "finished" when its type-specific terminal status is reached. */
@@ -161,4 +176,3 @@ export function toFilter(state: LibraryState): EntryFilter {
     descending: state.descending,
   };
 }
-

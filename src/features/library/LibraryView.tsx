@@ -234,7 +234,12 @@ export function LibraryView({
         />
 
         {tags.length > 0 && (
-          <Dropdown label="Tag" value={state.tag} options={tagOptions} onChange={(tag) => patch({ tag })} />
+          <Dropdown
+            label="Tag"
+            value={state.tag}
+            options={tagOptions}
+            onChange={(tag) => patch({ tag })}
+          />
         )}
 
         <Dropdown
@@ -259,7 +264,9 @@ export function LibraryView({
             // Selection mode replaces the view controls rather than adding a row:
             // the toolbar keeps its height and the list never jumps.
             <div className="flex items-center gap-1.5" role="group" aria-label="Selection actions">
-              <span className="pr-1 text-xs font-medium text-ink-100">{selected.size} selected</span>
+              <span className="pr-1 text-xs font-medium text-ink-100">
+                {selected.size} selected
+              </span>
 
               {sharedType && sharedType !== "show" ? (
                 <select
@@ -355,11 +362,7 @@ export function LibraryView({
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-4 gap-y-6">
             {entries.map((entry) => (
               <li key={entry.id}>
-                <EntryCard
-                  entry={entry}
-                  coversDir={coversDir}
-                  onOpen={() => onOpenEntry(entry)}
-                />
+                <EntryCard entry={entry} coversDir={coversDir} onOpen={() => onOpenEntry(entry)} />
               </li>
             ))}
           </ul>
@@ -374,7 +377,9 @@ export function LibraryView({
                     checked={entries.length > 0 && selected.size === entries.length}
                     onChange={(event) =>
                       setSelected(
-                        event.target.checked ? new Set(entries.map((entry) => entry.id)) : new Set(),
+                        event.target.checked
+                          ? new Set(entries.map((entry) => entry.id))
+                          : new Set(),
                       )
                     }
                   />
@@ -383,7 +388,12 @@ export function LibraryView({
                 <th className="py-2 pr-4 font-medium">Type</th>
                 <th className="py-2 pr-4 font-medium">Status</th>
                 <SortableHeader label="Added" sortKey="created" state={state} onSort={sortBy} />
-                <SortableHeader label="Completed" sortKey="finished" state={state} onSort={sortBy} />
+                <SortableHeader
+                  label="Completed"
+                  sortKey="finished"
+                  state={state}
+                  onSort={sortBy}
+                />
                 <SortableHeader label="Score" sortKey="rating" state={state} onSort={sortBy} />
               </tr>
             </thead>
@@ -468,7 +478,11 @@ function EntryCard({
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center text-ink-500/50">
-            <MediaIcon mediaType={entry.mediaType} category={entry.category} className="h-10 w-10" />
+            <MediaIcon
+              mediaType={entry.mediaType}
+              category={entry.category}
+              className="h-10 w-10"
+            />
           </div>
         )}
 
@@ -522,7 +536,8 @@ function EntryRow({
     <tr
       onClick={openUnlessInteractive}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !(event.target as HTMLElement).closest("select, input")) onOpen();
+        if (event.key === "Enter" && !(event.target as HTMLElement).closest("select, input"))
+          onOpen();
       }}
       className={`border-b border-surface-800/60 hover:bg-surface-800/50 ${
         selected ? "bg-surface-800/60" : ""
@@ -574,15 +589,21 @@ function EntryRow({
           </select>
         )}
       </td>
-      <td className="py-1.5 pr-4 text-xs text-ink-300 tabular-nums">{formatDate(entry.createdAt)}</td>
-      <td className="py-1.5 pr-4 text-xs text-ink-300 tabular-nums">{formatDate(entry.finishedOn)}</td>
+      <td className="py-1.5 pr-4 text-xs text-ink-300 tabular-nums">
+        {formatDate(entry.createdAt)}
+      </td>
+      <td className="py-1.5 pr-4 text-xs text-ink-300 tabular-nums">
+        {formatDate(entry.finishedOn)}
+      </td>
       <td className="py-1.5 pr-4">
         <span className="flex items-center gap-2">
           <select
             aria-label={`Rating for ${entry.title}`}
             value={entry.rating === null ? "" : String(entry.rating)}
             disabled={busy}
-            onChange={(event) => onRating(event.target.value === "" ? null : Number(event.target.value))}
+            onChange={(event) =>
+              onRating(event.target.value === "" ? null : Number(event.target.value))
+            }
             className="w-16 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-ink-300 hover:border-surface-600"
           >
             <option value="">—</option>

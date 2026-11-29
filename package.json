@@ -1,7 +1,7 @@
 {
   "name": "everytracker",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.9.2",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
@@ -15,7 +15,9 @@
     "test:watch": "vitest",
     "fmt": "prettier --write .",
     "fmt:check": "prettier --check .",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "prune": "node scripts/prune-target.mjs",
+    "clean": "cargo clean --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",

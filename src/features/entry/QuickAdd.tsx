@@ -359,9 +359,7 @@ export function QuickAdd({ onClose, onCreated, onNotice, onError }: Props) {
                       {hit.title}
                       {hit.year ? <span className="text-ink-500"> ({hit.year})</span> : null}
                     </span>
-                    <span className="shrink-0 text-[11px] text-ink-500">
-                      {hit.provider}
-                    </span>
+                    <span className="shrink-0 text-[11px] text-ink-500">{hit.provider}</span>
                   </li>
                 ))}
               </ul>,

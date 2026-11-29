@@ -1,9 +1,5 @@
 {
   "bundle": {
-    "targets": [
-      "appimage",
-      "deb",
-      "rpm"
-    ]
+    "targets": ["appimage", "deb", "rpm"]
   }
 }

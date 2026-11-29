@@ -8,7 +8,10 @@ import { convertFileSrc } from "@tauri-apps/api/core";
  * Returns null outside the Tauri runtime (tests, plain browser), where covers
  * simply do not render.
  */
-export function coverUrl(coversDir: string | null | undefined, coverPath: string | null): string | null {
+export function coverUrl(
+  coversDir: string | null | undefined,
+  coverPath: string | null,
+): string | null {
   if (!coversDir || !coverPath) return null;
 
   const separator = coversDir.endsWith("/") || coversDir.endsWith("\\") ? "" : "/";

@@ -177,7 +177,8 @@ export const api = {
   addSeason: (entryId: number, number: number, title: string | null, episodeCount: number) =>
     invoke<Season>("add_season", { entryId, number, title, episodeCount }),
 
-  addEpisodes: (seasonId: number, count: number) => invoke<Episode[]>("add_episodes", { seasonId, count }),
+  addEpisodes: (seasonId: number, count: number) =>
+    invoke<Episode[]>("add_episodes", { seasonId, count }),
 
   setSeasonStatus: (seasonId: number, status: SeasonStatus) =>
     invoke<Season>("set_season_status", { seasonId, status }),

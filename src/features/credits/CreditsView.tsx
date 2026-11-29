@@ -17,7 +17,9 @@ export function CreditsView({ version }: Props) {
   useEffect(() => {
     void api
       .metadataProviders()
-      .then((list) => setProviders(list.filter((provider) => !provider.requiresKey || provider.hasKey)))
+      .then((list) =>
+        setProviders(list.filter((provider) => !provider.requiresKey || provider.hasKey)),
+      )
       .catch(() => setProviders([]));
   }, []);
 

@@ -192,7 +192,16 @@ export function MediaIcon({
   category?: ShowCategory | null;
   className?: string;
 }) {
-  const common = { className, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  const common = {
+    className,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
 
   switch (mediaType) {
     case "game":
@@ -295,7 +304,15 @@ export function Dialog({
 
 /* -------------------------------------------------------------- form bits */
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="text-xs text-ink-500">{label}</span>

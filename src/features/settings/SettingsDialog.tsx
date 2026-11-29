@@ -137,7 +137,9 @@ export function SettingsDialog({
             max={FONT_STEPS.length - 1}
             step={1}
             value={Math.max(0, FONT_STEPS.indexOf(fontSize as (typeof FONT_STEPS)[number]))}
-            onChange={(event) => onFontSize(FONT_STEPS[Number(event.target.value)] ?? FONT_STEPS[1])}
+            onChange={(event) =>
+              onFontSize(FONT_STEPS[Number(event.target.value)] ?? FONT_STEPS[1])
+            }
             className="slider h-1.5 w-56 cursor-pointer appearance-none rounded-full"
           />
           <span className="flex w-20 shrink-0 justify-between text-[10px] tabular-nums text-ink-500">
@@ -169,10 +171,10 @@ export function SettingsDialog({
         </div>
 
         <p className="mt-2 text-xs leading-5 text-ink-500">
-          The archive is a <code>.backlog</code> zip that carries your covers as well as the data, so
-          it restores on another machine. JSON is the same data on its own. Importing <strong>merges</strong>:
-          entries you already have are recognised by provider id, or by title and year, and left
-          untouched.
+          The archive is a <code>.backlog</code> zip that carries your covers as well as the data,
+          so it restores on another machine. JSON is the same data on its own. Importing{" "}
+          <strong>merges</strong>: entries you already have are recognised by provider id, or by
+          title and year, and left untouched.
         </p>
 
         {report && (
@@ -193,7 +195,6 @@ export function SettingsDialog({
         )}
       </section>
 
-      
       <section className="mt-6">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-xs text-ink-500">
@@ -204,7 +205,9 @@ export function SettingsDialog({
               variant="danger"
               disabled={busy}
               onClick={() => {
-                if (!confirm(`Permanently delete ${trash.length} entries? This cannot be undone.`)) {
+                if (
+                  !confirm(`Permanently delete ${trash.length} entries? This cannot be undone.`)
+                ) {
                   return;
                 }
                 void guarded(async () => {
@@ -302,9 +305,7 @@ export function SettingsDialog({
             {backups.map((backup) => (
               <li key={backup.path} className="flex justify-between gap-3 py-1">
                 <span className="truncate">{backup.fileName}</span>
-                <span className="shrink-0 tabular-nums">
-                  {(backup.size / 1024).toFixed(0)} KB
-                </span>
+                <span className="shrink-0 tabular-nums">{(backup.size / 1024).toFixed(0)} KB</span>
               </li>
             ))}
           </ul>
@@ -322,7 +323,9 @@ export function SettingsDialog({
           <dt className="text-ink-500">Schema</dt>
           <dd className="text-ink-300">
             v{status?.schemaVersion ?? "—"}{" "}
-            <span className="text-ink-500">(supported v{status?.supportedSchemaVersion ?? "—"})</span>
+            <span className="text-ink-500">
+              (supported v{status?.supportedSchemaVersion ?? "—"})
+            </span>
           </dd>
 
           <dt className="text-ink-500">Entries</dt>
@@ -421,7 +424,10 @@ function CustomFieldsSection({
         key: draft.key ?? null,
         options:
           draft.kind === "select"
-            ? optionText.split(",").map((option) => option.trim()).filter(Boolean)
+            ? optionText
+                .split(",")
+                .map((option) => option.trim())
+                .filter(Boolean)
             : [],
       };
       if (editingId === null) await api.createCustomField(input);
@@ -475,8 +481,11 @@ function CustomFieldsSection({
                 {field.label}
                 <span className="ml-2 text-xs text-ink-500">
                   {KIND_LABELS[field.kind]}
-                  {field.appliesTo !== "*" && ` · ${APPLIES_LABELS[field.appliesTo] ?? field.appliesTo}`}
-                  {field.kind === "select" && field.options.length > 0 && ` · ${field.options.join("/")}`}
+                  {field.appliesTo !== "*" &&
+                    ` · ${APPLIES_LABELS[field.appliesTo] ?? field.appliesTo}`}
+                  {field.kind === "select" &&
+                    field.options.length > 0 &&
+                    ` · ${field.options.join("/")}`}
                 </span>
               </span>
               <button
@@ -649,91 +658,93 @@ function ProvidersSection({
     <section className="mt-6">
       <h3 className="text-xs text-ink-500">Providers</h3>
 
-
       <ul className="mt-2 flex flex-col gap-3">
         {providers
           .filter((provider) => provider.requiresKey)
           .map((provider) => (
-          <li key={provider.id} className="rounded-md border border-surface-700 bg-surface-800/40 p-3">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <span className="text-sm text-ink-100">{provider.label}</span>
-              <span className="text-xs text-ink-500">
-                {provider.mediaTypes.join(", ").replaceAll("show", "shows")}
-              </span>
-              <span
-                className={`ml-auto text-xs ${
-                  provider.requiresKey
+            <li
+              key={provider.id}
+              className="rounded-md border border-surface-700 bg-surface-800/40 p-3"
+            >
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-sm text-ink-100">{provider.label}</span>
+                <span className="text-xs text-ink-500">
+                  {provider.mediaTypes.join(", ").replaceAll("show", "shows")}
+                </span>
+                <span
+                  className={`ml-auto text-xs ${
+                    provider.requiresKey
+                      ? provider.hasKey
+                        ? "text-ok"
+                        : "text-warn"
+                      : "text-ink-500"
+                  }`}
+                >
+                  {provider.requiresKey
                     ? provider.hasKey
-                      ? "text-ok"
-                      : "text-warn"
-                    : "text-ink-500"
-                }`}
-              >
-                {provider.requiresKey
-                  ? provider.hasKey
-                    ? "key stored"
-                    : "key needed"
-                  : "no key needed"}
-              </span>
-            </div>
-
-            {provider.attribution?.notice && (
-              <p className="mt-1 text-xs text-ink-500">{provider.attribution.notice}</p>
-            )}
-
-            {provider.requiresKey && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <input
-                  type="password"
-                  aria-label={`${provider.label} API key`}
-                  value={drafts[provider.id] ?? ""}
-                  onChange={(event) =>
-                    setDrafts({ ...drafts, [provider.id]: event.target.value })
-                  }
-                  placeholder={provider.hasKey ? "Replace the stored key…" : "Paste an API key…"}
-                  className="min-w-56 flex-1 rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 font-mono text-xs text-ink-100"
-                />
-                <Button
-                  onClick={() => void save(provider)}
-                  disabled={saving === provider.id || !(drafts[provider.id] ?? "").trim()}
-                >
-                  Save key
-                </Button>
-                {provider.hasKey && (
-                  <Button
-                    variant="danger"
-                    onClick={() =>
-                      void (async () => {
-                        try {
-                          await api.clearProviderKey(provider.id);
-                          await onChanged();
-                        } catch (cause) {
-                          onError(describeError(cause));
-                        }
-                      })()
-                    }
-                  >
-                    Remove
-                  </Button>
-                )}
+                      ? "key stored"
+                      : "key needed"
+                    : "no key needed"}
+                </span>
               </div>
-            )}
 
-            {provider.attribution && (
-              <p className="mt-1 text-xs text-ink-500">
-                Data from{" "}
-                <a
-                  href={provider.attribution.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-accent-400 hover:underline"
-                >
-                  {provider.attribution.label}
-                </a>
-              </p>
-            )}
-          </li>
-        ))}
+              {provider.attribution?.notice && (
+                <p className="mt-1 text-xs text-ink-500">{provider.attribution.notice}</p>
+              )}
+
+              {provider.requiresKey && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <input
+                    type="password"
+                    aria-label={`${provider.label} API key`}
+                    value={drafts[provider.id] ?? ""}
+                    onChange={(event) =>
+                      setDrafts({ ...drafts, [provider.id]: event.target.value })
+                    }
+                    placeholder={provider.hasKey ? "Replace the stored key…" : "Paste an API key…"}
+                    className="min-w-56 flex-1 rounded-md border border-surface-600 bg-surface-800 px-2 py-1.5 font-mono text-xs text-ink-100"
+                  />
+                  <Button
+                    onClick={() => void save(provider)}
+                    disabled={saving === provider.id || !(drafts[provider.id] ?? "").trim()}
+                  >
+                    Save key
+                  </Button>
+                  {provider.hasKey && (
+                    <Button
+                      variant="danger"
+                      onClick={() =>
+                        void (async () => {
+                          try {
+                            await api.clearProviderKey(provider.id);
+                            await onChanged();
+                          } catch (cause) {
+                            onError(describeError(cause));
+                          }
+                        })()
+                      }
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {provider.attribution && (
+                <p className="mt-1 text-xs text-ink-500">
+                  Data from{" "}
+                  <a
+                    href={provider.attribution.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-accent-400 hover:underline"
+                  >
+                    {provider.attribution.label}
+                  </a>
+                </p>
+              )}
+            </li>
+          ))}
       </ul>
     </section>
   );
@@ -758,7 +769,13 @@ function ServiceImportSection({
 }) {
   const [importerId, setImporterId] = useState(importers[0]?.id ?? "");
   const [preview, setPreview] = useState<FileImportPreview | null>(null);
-  const [report, setReport] = useState<{ source: string; added: number; skipped: number; failed: number; errors: string[] } | null>(null);
+  const [report, setReport] = useState<{
+    source: string;
+    added: number;
+    skipped: number;
+    failed: number;
+    errors: string[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -829,8 +846,8 @@ function ServiceImportSection({
       {preview && (
         <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
           <p className="text-ink-100">
-            {preview.source}: {preview.total} rows · {preview.ready} new ·{" "}
-            {preview.duplicates} already here
+            {preview.source}: {preview.total} rows · {preview.ready} new · {preview.duplicates}{" "}
+            already here
           </p>
           {preview.warnings.length > 0 && (
             <ul className="mt-1 list-inside list-disc text-warn">
@@ -840,7 +857,11 @@ function ServiceImportSection({
             </ul>
           )}
           <div className="mt-2 flex gap-2">
-            <Button variant="primary" onClick={() => void commit()} disabled={busy || preview.ready === 0}>
+            <Button
+              variant="primary"
+              onClick={() => void commit()}
+              disabled={busy || preview.ready === 0}
+            >
               {busy ? "Importing…" : `Import ${preview.ready} entries`}
             </Button>
             <Button onClick={() => setPreview(null)}>Cancel</Button>
@@ -851,7 +872,8 @@ function ServiceImportSection({
       {report && (
         <div className="mt-3 rounded-md border border-surface-700 bg-surface-800/60 px-3 py-2 text-xs text-ink-300">
           <p className="font-medium text-ink-100">
-            {report.source}: {report.added} added · {report.skipped} skipped · {report.failed} failed
+            {report.source}: {report.added} added · {report.skipped} skipped · {report.failed}{" "}
+            failed
           </p>
           {report.errors.length > 0 && (
             <ul className="mt-1 list-inside list-disc text-danger">
@@ -862,7 +884,6 @@ function ServiceImportSection({
           )}
         </div>
       )}
-
     </section>
   );
 }
@@ -879,7 +900,10 @@ function CoverArtSection({
   const [hasGridKey, setHasGridKey] = useState(false);
 
   useEffect(() => {
-    void api.steamgriddbStatus().then(setHasGridKey).catch(() => setHasGridKey(false));
+    void api
+      .steamgriddbStatus()
+      .then(setHasGridKey)
+      .catch(() => setHasGridKey(false));
   }, []);
 
   return (
@@ -955,7 +979,6 @@ function CoverArtSection({
           </button>
         </p>
       </div>
-
     </section>
   );
 }

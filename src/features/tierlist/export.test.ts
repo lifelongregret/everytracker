@@ -44,7 +44,7 @@ describe("buildTierListSvg", () => {
     expect(svg).toContain("Frieren (2023)");
     expect(svg).toContain("All media · tier list by grade");
     // The last wordmark in the document, bottom-right.
-    expect(svg).toContain("text-anchor=\"end\">EveryTracker</text>");
+    expect(svg).toContain('text-anchor="end">EveryTracker</text>');
     expect(svg.trimEnd().endsWith("</svg>")).toBe(true);
   });
 
@@ -111,9 +111,7 @@ describe("buildTierListSvg", () => {
     const many = Array.from({ length: 40 }, (_, index) =>
       makeEntry({ id: index + 10, title: `Entry ${index}`, rating: 9, grade: "A" }),
     );
-    const crowded = [
-      { key: "A", label: "A", entries: many },
-    ];
+    const crowded = [{ key: "A", label: "A", entries: many }];
 
     const { svg, height } = buildTierListSvg({
       rows: crowded,
@@ -124,7 +122,12 @@ describe("buildTierListSvg", () => {
     });
 
     // Two lines of cards need more height than one.
-    const oneLine = LAYOUT.headerHeight + LAYOUT.coverHeight + LAYOUT.titleHeight + LAYOUT.rowPadding * 2 + LAYOUT.footerHeight;
+    const oneLine =
+      LAYOUT.headerHeight +
+      LAYOUT.coverHeight +
+      LAYOUT.titleHeight +
+      LAYOUT.rowPadding * 2 +
+      LAYOUT.footerHeight;
     expect(height).toBeGreaterThan(oneLine);
     expect(svg).toContain("Entry 39");
   });
